@@ -3,13 +3,13 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Mastercode: v67.02** (Stand 27.11.2026). Geprüfter, freigegebener Referenzstand –
-Git-Tag `v67.02-master` (Vorgänger `v67.01-master`). Selbsttest 2156/2156 grün, alle
-JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Die kognitive
-Befunderhebung (Modul 2) erscheint im Erst-/Höherstufungsantrag jetzt ebenfalls als Tabelle
-(Regel 80), passend zur Problemlagen-Tabelle (Regel 79) – nur die Kognition-Gruppe, Modul 1
-und 6 bleiben außen vor (Regel 19), die 7-Seiten-Grenze hält.
-Wiederherstellungspunkt für alles Weitere.
+**Mastercode: v67.03** (Stand 01.12.2026). Geprüfter, freigegebener Referenzstand –
+Git-Tag `v67.03-master` (Vorgänger `v67.02-master`). Selbsttest 2159/2159 grün, alle
+JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Sichtbare Versionsnummer
+im Seitenkopf und Cache-Busting an allen Skripten (Regel 81) – damit ein Browser-Cache-Problem
+sofort vom echten Fehler zu unterscheiden ist. Die Kognition- (Regel 80) und Problemlagen-
+Tabelle (Regel 79) sind end-to-end im erzeugten Antragsdokument bestätigt (Probe über
+`buildHoeherstufung`, nicht nur `befundBlock` isoliert). Wiederherstellungspunkt für alles Weitere.
 
 ## Was die App ist
 Lokale Web-App für einen Pflegeberater (Familiara GmbH). Liest deutsche Pflegegutachten
@@ -1454,6 +1454,26 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    Selbsttest „80": eingeschränktes Modul-2-Kriterium erscheint mit seiner Einschätzung im
    Befundblock, ein unbeeinträchtigtes bleibt weg.
 
+81. **Sichtbare Versionsnummer und Cache-Busting** (`index.html`). Anlass: Mehrfach gemeldet,
+   eine Änderung „sieht noch genauso aus" – obwohl der Code nachweislich stimmte. Ursache war
+   jedes Mal der Browser-/GitHub-Pages-Cache: Es lief eine alte Fassung, und das war nicht zu
+   erkennen, weil die Version nur im `<title>` (Browser-Tab) stand. Zwei Maßnahmen:
+   - **Versionsnummer im Seitenkopf** (`#app-version` in der `.logo-sub`-Zeile). Ein kleines
+     Inline-Skript liest die Version aus `document.title` (EINE Quelle) und schreibt sie sichtbar
+     neben „Begutachtung nach dem NBA · SGB XI". So sieht der Berater ohne Umweg, welche Fassung
+     geladen ist. Die Version wird weiterhin NUR im `<title>` gepflegt (wie bisher je Release).
+   - **Cache-Busting:** An jede lokale Einbindung (`<script src=…js>`, `styles.css`) ist
+     `?v=<version>` angehängt. Lädt eine neue `index.html`, werden damit garantiert die neuen
+     JS/CSS geholt statt alter aus dem Cache. Bei JEDEM Release die Query mitziehen (dieselbe
+     Nummer wie im Titel). Der `python -m http.server` des Selbsttests ignoriert die Query und
+     liefert die Datei – der Testlauf bleibt unberührt.
+   **End-to-end-Absicherung:** Die Tabellen aus Regel 79/80 sind über den ECHTEN Erzeugungsweg
+   geprüft (`buildHoeherstufung` liefert sie im fertigen Dokument), nicht nur `befundBlock`
+   isoliert. Eine frühere Probe meldete fälschlich „fehlt", weil sie `.outerHTML` auf den
+   String-Rückgabewert von `buildHoeherstufung` anwandte – der Rückgabewert ist ein String.
+   Selbsttest „81": Versions-Element vorhanden, Titel trägt eine Version, Seitenkopf zeigt
+   dieselbe Version wie der Titel.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1519,7 +1539,7 @@ beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
 Der Selbsttest umfasst 2156 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 3 Kognition-Tabelle).
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 3 Kognition-Tabelle + 3 Versionsnummer).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle

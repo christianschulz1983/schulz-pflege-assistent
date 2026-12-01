@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pflegegradassistent für Berater v67.02</title>
+    <title>Pflegegradassistent für Berater v67.03</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=67.03">
 </head>
 <body>
 
@@ -16,7 +16,7 @@
             <div class="logo-icon">PG</div>
             <div class="logo-text">
                 <div class="logo-title">Pflegegradassistent für Berater</div>
-                <div class="logo-sub">Begutachtung nach dem NBA · SGB XI</div>
+                <div class="logo-sub">Begutachtung nach dem NBA · SGB XI <span id="app-version" style="opacity:.55;font-weight:600"></span></div>
             </div>
         </div>
         <div class="header-actions">
@@ -327,59 +327,69 @@
 </div>
 
 <!-- BRi-Referenztexte (MD Bund, 21.08.2024) – Zitatgrundlage für die Begründungen -->
-<script src="bri_texte.js"></script>
+<script src="bri_texte.js?v=67.03"></script>
 <!-- Praxishinweise je Kriterium (Hilfsmittel-Regeln, Fallstricke, Abstufungen) -->
-<script src="laien_hinweise.js"></script>
+<script src="laien_hinweise.js?v=67.03"></script>
 <!-- Handreichung des Verfassers im Wortlaut – erscheint über die Schaltfläche (i) -->
-<script src="laien_texte.js"></script>
+<script src="laien_texte.js?v=67.03"></script>
 <!-- PDF.js (lokal) – zeichnet die hochgeladene PDF zuverlässig in der Prüfansicht -->
-<script src="pdf.min.js"></script>
+<script src="pdf.min.js?v=67.03"></script>
 <script>
 if (typeof pdfjsLib !== 'undefined') { try { pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js'; } catch (e) {} }
 </script>
 
 <!-- Programmcode, aufgeteilt nach Zustaendigkeit. Reihenfolge ist bindend. -->
-<script src="js/basis.js"></script>
-<script src="js/alter.js"></script>
-<script src="js/kinder_bri.js"></script>
-<script src="js/kinder.js"></script>
-<script src="js/nummerierung.js"></script>
-<script src="js/ki.js"></script>
-<script src="js/auslese.js"></script>
-<script src="js/vorlage.js"></script>
-<script src="js/laenge.js"></script>
-<script src="js/kurzfassung.js"></script>
-<script src="js/vorschlaege.js"></script>
-<script src="js/prognose.js"></script>
-<script src="js/verfahren.js"></script>
-<script src="js/chronik.js"></script>
-<script src="js/stillernen.js"></script>
-<script src="js/dokument.js"></script>
-<script src="js/oberflaeche.js"></script>
-<script src="js/bewertung.js"></script>
-<script src="js/berechnung.js"></script>
-<script src="js/korrektur.js"></script>
-<script src="befund_katalog.js"></script>
-<script src="js/befund.js"></script>
-<script src="js/erfassung.js"></script>
-<script src="js/vorbefund.js"></script>
-<script src="js/hoeherstufung.js"></script>
-<script src="js/anhoerung.js"></script>
-<script src="js/grundlage.js"></script>
-<script src="js/vergleich.js"></script>
-<script src="js/anlagen.js"></script>
-<script src="js/belege.js"></script>
-<script src="pdf-lib.min.js"></script>
-<script src="js/anhang.js"></script>
-<script src="js/namenspruefung.js"></script>
-<script src="js/arztberichte.js"></script>
-<script src="js/unterlagen.js"></script>
-<script src="js/nachimport.js"></script>
-<script src="js/zeit.js"></script>
-<script src="js/auftrag.js"></script>
-<script src="js/modus.js"></script>
-<script src="js/auswertung.js"></script>
-<script src="js/goldmaster.js"></script>
-<script src="js/selbsttest.js"></script>
+<script src="js/basis.js?v=67.03"></script>
+<script src="js/alter.js?v=67.03"></script>
+<script src="js/kinder_bri.js?v=67.03"></script>
+<script src="js/kinder.js?v=67.03"></script>
+<script src="js/nummerierung.js?v=67.03"></script>
+<script src="js/ki.js?v=67.03"></script>
+<script src="js/auslese.js?v=67.03"></script>
+<script src="js/vorlage.js?v=67.03"></script>
+<script src="js/laenge.js?v=67.03"></script>
+<script src="js/kurzfassung.js?v=67.03"></script>
+<script src="js/vorschlaege.js?v=67.03"></script>
+<script src="js/prognose.js?v=67.03"></script>
+<script src="js/verfahren.js?v=67.03"></script>
+<script src="js/chronik.js?v=67.03"></script>
+<script src="js/stillernen.js?v=67.03"></script>
+<script src="js/dokument.js?v=67.03"></script>
+<script src="js/oberflaeche.js?v=67.03"></script>
+<script src="js/bewertung.js?v=67.03"></script>
+<script src="js/berechnung.js?v=67.03"></script>
+<script src="js/korrektur.js?v=67.03"></script>
+<script src="befund_katalog.js?v=67.03"></script>
+<script src="js/befund.js?v=67.03"></script>
+<script src="js/erfassung.js?v=67.03"></script>
+<script src="js/vorbefund.js?v=67.03"></script>
+<script src="js/hoeherstufung.js?v=67.03"></script>
+<script src="js/anhoerung.js?v=67.03"></script>
+<script src="js/grundlage.js?v=67.03"></script>
+<script src="js/vergleich.js?v=67.03"></script>
+<script src="js/anlagen.js?v=67.03"></script>
+<script src="js/belege.js?v=67.03"></script>
+<script src="pdf-lib.min.js?v=67.03"></script>
+<script src="js/anhang.js?v=67.03"></script>
+<script src="js/namenspruefung.js?v=67.03"></script>
+<script src="js/arztberichte.js?v=67.03"></script>
+<script src="js/unterlagen.js?v=67.03"></script>
+<script src="js/nachimport.js?v=67.03"></script>
+<script src="js/zeit.js?v=67.03"></script>
+<script src="js/auftrag.js?v=67.03"></script>
+<script src="js/modus.js?v=67.03"></script>
+<script src="js/auswertung.js?v=67.03"></script>
+<script src="js/goldmaster.js?v=67.03"></script>
+<script src="js/selbsttest.js?v=67.03"></script>
+<script>
+/* Sichtbare Versionsnummer im Seitenkopf – eine Quelle (der Seitentitel), damit Berater und
+   Entwickler sofort sehen, welche Fassung geladen ist (Regel 81). So lässt sich ein Cache-
+   Problem von einem echten Fehler unterscheiden. */
+(function () { try {
+    var v = (document.title.match(/v\d+\.\d+/) || [''])[0];
+    var el = document.getElementById('app-version');
+    if (el && v) el.textContent = v;
+} catch (e) {} })();
+</script>
 </body>
 </html>

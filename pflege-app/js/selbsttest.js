@@ -3151,6 +3151,16 @@ async function selbsttest() {
                 if (m5alt === undefined) delete stateEigene.values[i5]; else stateEigene.values[i5] = m5alt;
                 if (m1alt === undefined) delete stateEigene.values[i1]; else stateEigene.values[i1] = m1alt;
             }
+            // ---------- 81. Sichtbare Versionsnummer im Seitenkopf ----------
+            // Damit ein Cache-Problem vom echten Fehler zu unterscheiden ist (Regel 81).
+            if (typeof document !== 'undefined') {
+                const vEl = document.getElementById('app-version');
+                const vTitel = (document.title.match(/v\d+\.\d+/) || [''])[0];
+                pruefeWahr('Versionsnummer: Element im Seitenkopf vorhanden', !!vEl);
+                pruefeWahr('Versionsnummer: Titel trägt eine Version (vNN.NN)', !!vTitel);
+                pruefeWahr('Versionsnummer: Seitenkopf zeigt dieselbe Version wie der Titel',
+                    !vEl || vEl.textContent === vTitel);
+            }
             // Entfernen stellt den Wert des Vorgutachtens wieder her
             stateOrig.values[krit('4.3.9').id] = 1;
             psycheSetzen(0, 'wertung', '2');
