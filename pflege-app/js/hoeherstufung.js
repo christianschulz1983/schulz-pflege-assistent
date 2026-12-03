@@ -34,28 +34,47 @@ const BEFUND_GRUPPEN_DOPPELT = ['ernaehrung'];
    Moduls 3 stehen mit ihrer Einschätzung im Abschnitt „Einschränkungen in den
    Lebensbereichen". Standen sie auch hier, war jede Einschätzung zweimal im Dokument
    (Regel 17) – und das Schriftstück entsprechend länger. */
+/* Kognitive Einschränkungen als Gitter (Regel 82). Vorgabe des Verfassers mit Bild: Modul 2
+   soll im Antrag wie im Begutachtungsformular erscheinen – ALLE elf Kriterien als Zeilen, vier
+   Spalten (vorhanden/selbständig · größtenteils vorhanden · in geringem Maße vorhanden · nicht
+   vorhanden), das Kreuz in der Spalte der erfassten Stufe. Stufe 0..3 kommt direkt aus
+   stateEigene (0 = selbständig). Rein beschreibend (Regel 11); gerechnet wird über die
+   Lebensbereiche. Erst- UND Höherstufungsantrag (befundBlock wird nur dort genutzt). */
+const KOGNITION_GITTER_NRN = ['4.2.1', '4.2.2', '4.2.3', '4.2.4', '4.2.5', '4.2.6',
+    '4.2.7', '4.2.8', '4.2.9', '4.2.10', '4.2.11'];
+const KOGNITION_GITTER_SPALTEN = ['vorhanden/<br>bzw. selbständig', 'größtenteils<br>vorhanden',
+    'in geringem<br>Maße vorhanden', 'nicht<br>vorhanden'];
+function kognitionGitterDaten() {
+    return KOGNITION_GITTER_NRN.map(nr => {
+        const it = ITEMS.find(i => i.nr === nr);
+        if (!it) return null;
+        let stufe = parseInt(stateEigene.values[it.id], 10);
+        if (isNaN(stufe)) stufe = 0;
+        return { titel: it.title, stufe: Math.max(0, Math.min(3, stufe)) };
+    }).filter(Boolean);
+}
+function kognitionGitterHtml() {
+    const daten = kognitionGitterDaten();
+    if (!daten.length) return '';
+    const kopf = KOGNITION_GITTER_SPALTEN.map(s => `<th style="text-align:center">${s}</th>`).join('');
+    const zeilen = daten.map(d => {
+        let zellen = '';
+        for (let s = 0; s < 4; s++) zellen += `<td style="text-align:center">${s === d.stufe ? 'X' : ''}</td>`;
+        return `<tr><td>${escapeHtml(d.titel)}</td>${zellen}</tr>`;
+    }).join('');
+    return `<h2>Kognitive Einschränkungen</h2><table><thead><tr><th></th>${kopf}</tr></thead><tbody>${zeilen}</tbody></table>`;
+}
+
 function befundBlock() {
     let html = '';
     BEFUND_GRUPPEN.forEach(g => {
         if (BEFUND_GRUPPEN_DOPPELT.indexOf(g.id) !== -1) return;
         const zeilen = [];
         g.eintraege.forEach(e => {
-            if (e.nba) {
-                // Regel 80: NUR die kognitive Befunderhebung (Modul 2, Gruppe 'kognition')
-                // erscheint auf Wunsch des Verfassers als Tabelle. Vorher wurden NBA-Kriterien
-                // im Befund überall übersprungen (Regel 19) – sie standen nur im Lebensbereich.
-                // Jetzt wird ein EINGESCHRÄNKTES Modul-2-Kriterium mit seiner Einschätzung als
-                // Zeile aufgenommen; „unbeeinträchtigt" (Stufe 0) bleibt weg, damit die Tabelle
-                // nur die Befunde zeigt. Die NBA-Kriterien der Mobilität (Modul 1) und des
-                // Moduls 6 bleiben unverändert außen vor (Regel 19). Rein beschreibend –
-                // gerechnet wird weiter über die Lebensbereiche (Regel 11).
-                if (g.id === 'kognition' && typeof antragStufe === 'function') {
-                    const item = ITEMS.find(i => i.nr === e.nba);
-                    const lab = item ? antragStufe(item, stateEigene.values[item.id]) : null;
-                    if (lab) zeilen.push([nummernImText(item.nr + ' ' + item.title), lab]);
-                }
-                return;
-            }
+            // NBA-Kriterien stehen nicht als 2-Spalten-Zeile im Befund. Die Kognition (Modul 2)
+            // kommt stattdessen als eigenes Gitter (Regel 82, kognitionGitterHtml, unten);
+            // Mobilität (Modul 1) und Modul 6 bleiben außen vor (Regel 19).
+            if (e.nba) return;
             if (e.frei) {
                 const t = befundTexte[e.id];
                 if (t && t.trim()) zeilen.push([e.titel, t]);
@@ -72,6 +91,9 @@ function befundBlock() {
         (befundExtra[g.id] || []).forEach(x => {
             if ((x.titel || '').trim() || (x.text || '').trim()) zeilen.push([x.titel || '', x.text || '']);
         });
+        // Kognition (Modul 2) als Gitter „Kognitive Einschränkungen" VOR etwaigen freien
+        // Zusatzbefunden der Gruppe (Regel 82).
+        if (g.id === 'kognition' && typeof kognitionGitterHtml === 'function') html += kognitionGitterHtml();
         if (zeilen.length) html += tabellenBlock(g.titel, ['Kriterium', 'Befund'], zeilen);
         // Psychische Problemlagen (Modul 3) als eigene Tabelle – direkt unter der Kognition
         // (die Gruppe 'psyche' folgt im Katalog unmittelbar auf 'kognition'). Regel 79:

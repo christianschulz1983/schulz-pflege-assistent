@@ -3,13 +3,13 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Mastercode: v67.03** (Stand 01.12.2026). Geprüfter, freigegebener Referenzstand –
-Git-Tag `v67.03-master` (Vorgänger `v67.02-master`). Selbsttest 2159/2159 grün, alle
-JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Sichtbare Versionsnummer
-im Seitenkopf und Cache-Busting an allen Skripten (Regel 81) – damit ein Browser-Cache-Problem
-sofort vom echten Fehler zu unterscheiden ist. Die Kognition- (Regel 80) und Problemlagen-
-Tabelle (Regel 79) sind end-to-end im erzeugten Antragsdokument bestätigt (Probe über
-`buildHoeherstufung`, nicht nur `befundBlock` isoliert). Wiederherstellungspunkt für alles Weitere.
+**Mastercode: v67.04** (Stand 03.12.2026). Geprüfter, freigegebener Referenzstand –
+Git-Tag `v67.04-master` (Vorgänger `v67.03-master`). Selbsttest 2162/2162 grün, alle
+JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Die Kognition erscheint im
+Erst-/Höherstufungsantrag jetzt als GITTER „Kognitive Einschränkungen" – alle elf Modul-2-
+Kriterien als Zeilen, vier Spalten (vorhanden/selbständig · größtenteils · in geringem Maße ·
+nicht vorhanden), Kreuz in der erfassten Spalte (Regel 82, löst die 2-Spalten-Tabelle aus
+Regel 80 ab). End-to-end über `buildHoeherstufung` bestätigt. Wiederherstellungspunkt für alles Weitere.
 
 ## Was die App ist
 Lokale Web-App für einen Pflegeberater (Familiara GmbH). Liest deutsche Pflegegutachten
@@ -1433,7 +1433,9 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    Bewertung/Bemerkung, Überschrift und Spalten im HTML, Tabelle steht im Befundblock hinter
    der Kognition, ohne Problemlage leer.
 
-80. **Kognitive Befunderhebung (Modul 2) als Tabelle** (`befundBlock` in `js/hoeherstufung.js`).
+80. **Kognitive Befunderhebung (Modul 2) als Tabelle** — ÜBERHOLT durch Regel 82 (das Format
+   ist jetzt ein Gitter, nicht die schlanke 2-Spalten-Tabelle; der Rest des Eintrags ist
+   historisch). (`befundBlock` in `js/hoeherstufung.js`).
    Vorgabe des Verfassers (Höherstufungsantrag): „Da führe ich doch eine Befunderhebung der
    Kognition und der Problemlagen durch. Das muss in einer Tabelle der generierten Stellungnahme
    hinzugefügt werden." Die Problemlagen stehen seit Regel 79 als Tabelle; Regel 80 ergänzt die
@@ -1473,6 +1475,30 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    String-Rückgabewert von `buildHoeherstufung` anwandte – der Rückgabewert ist ein String.
    Selbsttest „81": Versions-Element vorhanden, Titel trägt eine Version, Seitenkopf zeigt
    dieselbe Version wie der Titel.
+
+82. **Kognitive Einschränkungen als Gitter** (`kognitionGitterHtml`, `kognitionGitterDaten` in
+   `js/hoeherstufung.js`). Vorgabe des Verfassers (mit Bild): Die Kognition (Modul 2) soll im
+   Antrag wie im Begutachtungsformular erscheinen – als Gitter „Kognitive Einschränkungen" mit
+   ALLEN elf Modul-2-Kriterien als Zeilen und VIER Spalten (vorhanden/selbständig · größtenteils
+   vorhanden · in geringem Maße vorhanden · nicht vorhanden), das Kreuz in der Spalte der
+   erfassten Stufe. Das löst die schlanke 2-Spalten-Tabelle aus Regel 80 ab.
+   - **Alle Kriterien, nicht nur eingeschränkte.** Anders als Regel 80 zeigt das Gitter jede
+     Zeile mit genau einem Kreuz – auch „vorhanden/selbständig" (Stufe 0). Das ist das volle
+     Bild wie im Gutachten. Die Stufe 0..3 kommt direkt aus `stateEigene.values` (0 = selbständig).
+   - **`befundBlock()`** rendert das Gitter für die Gruppe `kognition` VOR etwaigen freien
+     Zusatzbefunden; NBA-Kriterien kommen generell nicht mehr als 2-Spalten-Zeile in den Befund
+     (nur die Kognition als Gitter). Mobilität (Modul 1) und Modul 6 bleiben außen vor (Regel 19).
+   - **Rein beschreibend (Regel 11)** – gerechnet wird weiter über die Lebensbereiche. Erst-
+     UND Höherstufungsantrag (`befundBlock` wird nur dort genutzt). Die 7-Seiten-Grenze hält
+     (ein Gitter, elf Zeilen).
+   - **Spaltenüberschriften sind statisch** (`KOGNITION_GITTER_SPALTEN`, mit `<br>` – NICHT durch
+     `escapeHtml`); die Zuordnung Stufe→Spalte ist der Index (0 = erste Spalte). Die
+     Kriteriumsnamen kommen aus `ITEMS` (Quelle der Wahrheit), die Nummern 4.2.1–4.2.11 aus
+     `KOGNITION_GITTER_NRN`.
+   End-to-end über `buildHoeherstufung` bestätigt: Gitter im Dokument, elf Kreuze, Kreuz in der
+   richtigen Spalte (4.2.5 Stufe 2 → Spalte „in geringem Maße"). Selbsttest „82": elf Zeilen,
+   Stufe→Spalte stimmt (4.2.5→1, 4.2.1→0), Überschrift/Spalten/Kriteriumstitel im HTML, Gitter
+   steht im Befundblock.
 
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
@@ -1538,8 +1564,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2156 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 3 Kognition-Tabelle + 3 Versionsnummer).
+Der Selbsttest umfasst 2162 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 6 Kognition-Gitter + 3 Versionsnummer).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle

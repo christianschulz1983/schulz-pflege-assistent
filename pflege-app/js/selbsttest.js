@@ -3136,18 +3136,26 @@ async function selbsttest() {
                 pruefe('Problemlagen-Tabelle: ohne Problemlage leer', psycheTabelleHtml(), '');
                 psycheListe = merkPsy;
             }
-            // ---------- 80. Kognitive Befunderhebung (Modul 2) als Tabelle ----------
-            if (typeof befundBlock === 'function' && typeof antragStufe === 'function') {
+            // ---------- 82. Kognitive Einschränkungen als Gitter (Modul 2) ----------
+            if (typeof kognitionGitterHtml === 'function' && typeof befundBlock === 'function') {
                 const i5 = krit('4.2.5').id, i1 = krit('4.2.1').id;
                 const m5alt = stateEigene.values[i5], m1alt = stateEigene.values[i1];
-                stateEigene.values[i5] = 1;   // eingeschränkt → gehört in die Tabelle
-                stateEigene.values[i1] = 0;   // unbeeinträchtigt → bleibt weg
-                const bb80 = befundBlock();
-                const lab80 = antragStufe(krit('4.2.5'), 1);
-                pruefeWahr('Kognition-Tabelle: eingeschränktes Modul-2-Kriterium erscheint', bb80.includes('4.2.5'));
-                pruefeWahr('Kognition-Tabelle: unbeeinträchtigtes Kriterium bleibt weg', !bb80.includes('4.2.1'));
-                pruefeWahr('Kognition-Tabelle: Einschätzung des Kriteriums steht dabei',
-                    !!lab80 && bb80.includes(lab80));
+                stateEigene.values[i5] = 1;   // größtenteils vorhanden (Spalte 2)
+                stateEigene.values[i1] = 0;   // vorhanden/selbständig (Spalte 1)
+                const daten82 = kognitionGitterDaten();
+                pruefe('Kognition-Gitter: alle 11 Modul-2-Kriterien als Zeile', daten82.length, 11);
+                const d5 = daten82.find(d => d.titel === krit('4.2.5').title);
+                const d1 = daten82.find(d => d.titel === krit('4.2.1').title);
+                pruefe('Kognition-Gitter: 4.2.5 steht in Spalte „größtenteils" (Stufe 1)', d5 ? d5.stufe : -1, 1);
+                pruefe('Kognition-Gitter: 4.2.1 steht in Spalte „selbständig" (Stufe 0)', d1 ? d1.stufe : -1, 0);
+                const html82 = kognitionGitterHtml();
+                pruefeWahr('Kognition-Gitter: Überschrift und Spalten im HTML',
+                    html82.includes('Kognitive Einschränkungen') && html82.includes('größtenteils')
+                    && html82.includes('nicht'));
+                pruefeWahr('Kognition-Gitter: Kriteriumstitel erscheint',
+                    html82.includes(escapeHtml(krit('4.2.5').title)));
+                pruefeWahr('Kognition-Gitter steht im Befundblock',
+                    befundBlock().includes('Kognitive Einschränkungen'));
                 if (m5alt === undefined) delete stateEigene.values[i5]; else stateEigene.values[i5] = m5alt;
                 if (m1alt === undefined) delete stateEigene.values[i1]; else stateEigene.values[i1] = m1alt;
             }
