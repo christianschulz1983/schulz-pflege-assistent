@@ -839,6 +839,7 @@ function rvExtract(kind, idx, v) {
         if (typeof rvZeigeModulGegenprobe === 'function') rvZeigeModulGegenprobe();
         if (typeof rvZeigeModulMelder === 'function') rvZeigeModulMelder();
     }
+    if (typeof rvZeigeGesamtGegenprobe === 'function') rvZeigeGesamtGegenprobe();
     rvPruefePlausibel();
 }
 
@@ -875,6 +876,50 @@ function modulGegenprobe(rev) {
         }
     }
     return abw;
+}
+
+/* GESAMT-GEGENPROBE (Regel 83): Ergeben die eingelesenen Kriterien in Summe die vom
+   Gutachten AUSGEWIESENE Gesamtpunktzahl? Anlass gemeldet (Medicproof, Fall Dopczynski):
+   Das Gutachten wies Modul 5 mit 15 gewichteten Punkten und Gesamt 43,75 aus; beim Einlesen
+   fehlten die Besuchszeilen 4.5.13/4.5.14 (Gruppe C blieb 0), Modul 5 kam mit 10 heraus,
+   Gesamt 38,75 – und KEINE Prüfung schlug an. Grund: `modulGegenprobe`, `modulSummeAufQuellen`
+   und der Melder vergleichen ausschließlich die gedruckten EINZELpunkte je Modul
+   (`extracted.raws`); weist das Gutachten (wie viele Medicproof-/MD-Ergebnisblöcke) je Modul
+   nur die GEWICHTETEN Punkte und die Gesamtpunktzahl aus, fehlt der Vergleichsmaßstab und das
+   Modul rutscht stillschweigend als „gelesen" durch. Die Gesamtpunktzahl (`extracted.total`
+   bzw. das Feld „Gesamtpunkte") und die gewichteten Punkte je Modul (`extracted.weights`) sind
+   dagegen fast immer gedruckt. Diese Gegenprobe hängt daran: Sie vergleicht die aus den
+   Kriterien gerechnete Gesamtpunktzahl mit der ausgewiesenen und benennt – wo gedruckt – das
+   Modul, dessen gewichtete Punkte abweichen. REIN ANZEIGE, ändert keine Bewertung (Regel 11). */
+function gesamtGegenprobe(rev) {
+    if (!rev || !rev.extracted || !rev.valuesMap) return null;
+    if (typeof calculateInternal !== 'function') return null;
+    const stand = { special: 0, values: {} };
+    ITEMS.forEach(i => {
+        const v = rev.valuesMap[i.id];
+        stand.values[i.id] = (i.m === 5 && i.group !== 'D')
+            ? { count: (v && typeof v === 'object') ? Number(v.count) || 0 : 0,
+                period: (v && typeof v === 'object') ? (v.period || 'W') : 'W' }
+            : (Number(v) || 0);
+    });
+    const r = calculateInternal(stand);
+    // Maßstab ist die vom Gutachten ausgewiesene Gesamtpunktzahl.
+    let laut = Number(rev.extracted.total);
+    if (!Number.isFinite(laut) && rev.stam && typeof rvZahl === 'function') laut = rvZahl(rev.stam.pts);
+    if (!Number.isFinite(laut) || laut <= 0) return null;
+    const abweichung = Math.abs(r.total - laut) > 0.001;
+    // Welches Modul trägt die Abweichung? Vergleich der gewichteten Punkte, wo gedruckt.
+    const module = [];
+    if (rev.extracted.weights) {
+        for (let m = 0; m < 6; m++) {
+            const lw = Number(rev.extracted.weights[m]);
+            if (!Number.isFinite(lw)) continue;
+            if (Math.abs(Number(r.weights[m]) - lw) > 0.001) {
+                module.push({ modul: m + 1, ausKriterien: Number(r.weights[m]), laut: lw });
+            }
+        }
+    }
+    return { abweichung: abweichung, ausKriterien: r.total, laut: laut, module: module };
 }
 
 /* Trägt die MODUL-Erkenntnis bis auf die Kriteriumszeile (Regel 77). Weicht die aus den
@@ -1006,6 +1051,31 @@ function rvZeigeModulGegenprobe() {
         + '<br>In diesen Modulen wurde mindestens ein Kriterium falsch gelesen. '
         + 'Häufigste Ursache bei Medicproof: der Punktwert neben der Option wurde mit der '
         + 'Spaltenposition verwechselt (etwa bei 4.4.8 Essen mit den Werten 0, 3, 6, 9).</div>';
+}
+
+/* Anzeige der GESAMT-Gegenprobe (Regel 83): warnt sichtbar, wenn die eingelesenen Kriterien
+   nicht die Gesamtpunktzahl des Gutachtens ergeben, und nennt das betroffene Modul. */
+function rvZeigeGesamtGegenprobe() {
+    const box = document.getElementById('rev-gesamt-pruefung');
+    if (!box) return;
+    const g = (typeof gesamtGegenprobe === 'function') ? gesamtGegenprobe(reviewData) : null;
+    if (!g || !g.abweichung) { box.innerHTML = ''; return; }
+    const f2 = n => Number(n).toFixed(2).replace('.', ',');
+    const modNamen = ['Modul 1 Mobilität', 'Modul 2 Kognition', 'Modul 3 Verhalten',
+                      'Modul 4 Selbstversorgung', 'Modul 5 Krankheitsbewältigung', 'Modul 6 Alltag'];
+    const detail = g.module.length
+        ? '<br>Betroffen: ' + g.module.map(m => escapeHtml(modNamen[m.modul - 1])
+            + ' (aus den Kriterien ' + f2(m.ausKriterien) + ', laut Gutachten ' + f2(m.laut)
+            + ' gewichtete Punkte)').join('; ') + '.'
+        : '';
+    box.innerHTML = '<div class="hinweis-warnung"><b>Bitte prüfen – die eingelesenen Kriterien '
+        + 'ergeben nicht die Gesamtpunktzahl des Gutachtens:</b><br>'
+        + 'Aus den Kriterien errechnen sich <b>' + f2(g.ausKriterien) + '</b> Punkte, '
+        + 'das Gutachten weist <b>' + f2(g.laut) + '</b> aus.' + detail
+        + '<br>In dem/den genannten Modul(en) wurde mindestens ein Kriterium falsch oder gar '
+        + 'nicht gelesen (bei Modul 5 häufig eine nicht gelesene Häufigkeitszeile). Gleichen '
+        + 'Sie es mit der PDF links ab und korrigieren Sie es hier – Gesamtpunktzahl und '
+        + 'Pflegegrad hängen daran.</div>';
 }
 
 /* STUFE 2 – Anzeige des Melders: eine kompakte Modul-Ampel über der Prüfansicht. Grün =
@@ -1199,6 +1269,7 @@ function rvFormNeu() {
     rvZeigeModulZeilen();
     rvZeigeModulGegenprobe();
     if (typeof rvZeigeModulMelder === 'function') rvZeigeModulMelder();
+    if (typeof rvZeigeGesamtGegenprobe === 'function') rvZeigeGesamtGegenprobe();
     if (typeof rvZeigeStellungnahmePruefung === 'function') rvZeigeStellungnahmePruefung();
     if (typeof nameHinweisAnzeigen === 'function') nameHinweisAnzeigen();
 }
@@ -1269,6 +1340,7 @@ function rvMarkEdited(id) {
     // Nach jeder Korrektur neu gegenrechnen – so sieht man sofort, ob es jetzt passt.
     if (typeof rvZeigeModulGegenprobe === 'function') rvZeigeModulGegenprobe();
     if (typeof rvZeigeModulMelder === 'function') rvZeigeModulMelder();
+    if (typeof rvZeigeGesamtGegenprobe === 'function') rvZeigeGesamtGegenprobe();
     if (typeof rvZeigeStellungnahmePruefung === 'function') rvZeigeStellungnahmePruefung();
 }
 function rvValNum(id, v) { reviewData.valuesMap[id] = parseInt(v); rvMarkEdited(id); rvQuelleKorrigiert(id); }
@@ -1389,6 +1461,7 @@ function openImportReview(file, data, mimeType) {
     rvZeigeModulZeilen();
     rvZeigeModulGegenprobe();
     if (typeof rvZeigeModulMelder === 'function') rvZeigeModulMelder();
+    if (typeof rvZeigeGesamtGegenprobe === 'function') rvZeigeGesamtGegenprobe();
     if (typeof rvZeigeStellungnahmePruefung === 'function') rvZeigeStellungnahmePruefung();
     if (typeof nameHinweisAnzeigen === 'function') nameHinweisAnzeigen();
     document.getElementById('review-overlay').classList.add('active');
@@ -1688,6 +1761,7 @@ function buildReviewForm(rev) {
         html += `<div><b>Gesamt / PG</b></div><div><input type="number" step="1" id="rev-extract-pg" value="${rev.extracted.pg}" oninput="rvExtract('pg',0,this.value)" title="Pflegegrad"></div><div><input type="number" step="0.01" id="rev-extract-total" value="${rev.extracted.total}" oninput="rvExtract('total',0,this.value)" title="Gesamtpunkte"></div>`;
         html += `</div><div id="rev-modul-melder" style="margin-top:10px"></div>`
               + `<div id="rev-bild-nachfrage" style="margin-top:10px"></div>`
+              + `<div id="rev-gesamt-pruefung" style="margin-top:10px"></div>`
               + `<div id="rev-modul-zeilen" style="margin-top:10px"></div>`
               + `<div id="rev-modul-pruefung" style="margin-top:10px"></div></div>`;
     }

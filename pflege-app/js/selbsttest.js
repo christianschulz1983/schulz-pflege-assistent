@@ -7719,6 +7719,41 @@ async function selbsttest() {
                 !Object.keys(rev77b.quellen).some(nr => rev77b.quellen[nr].summeStrittig));
         }
 
+        // ---------- 83. Gesamt-Gegenprobe: ergeben die Kriterien die Gesamtpunktzahl? ----------
+        /* Gemeldet (Medicproof, Fall Dopczynski): Das Gutachten wies Modul 5 = 15 und Gesamt
+           43,75 aus; beim Einlesen fehlten die Besuchszeilen 4.5.13/4.5.14, Modul 5 kam mit
+           10/38,75 heraus – und KEINE Prüfung schlug an, weil modulGegenprobe/Melder nur die
+           gedruckten EINZELpunkte je Modul vergleichen und diese bei Modul 5 nicht erfasst
+           waren. Die Gesamt-Gegenprobe hängt an der ausgewiesenen Gesamtpunktzahl und den
+           gewichteten Punkten je Modul und benennt das abweichende Modul. */
+        if (typeof gesamtGegenprobe === 'function') {
+            const mkVm83 = (mitBesuchen) => {
+                const vm = {}; ITEMS.forEach(i => { vm[i.id] = (i.m === 5 && i.group !== 'D') ? { count: 0, period: 'W' } : 0; });
+                vm[ITEMS.find(i => i.nr === '4.5.1').id]  = { count: 1, period: 'W' }; // Medikation 1x/Woche -> Gruppe A 0
+                vm[ITEMS.find(i => i.nr === '4.5.11').id] = { count: 5, period: 'D' }; // Therapie 5x/Tag    -> Gruppe B 3
+                if (mitBesuchen) {
+                    vm[ITEMS.find(i => i.nr === '4.5.13').id] = { count: 2, period: 'M' }; // Arzt 2x/Monat
+                    vm[ITEMS.find(i => i.nr === '4.5.14').id] = { count: 2, period: 'W' }; // Besuche 2x/Woche
+                }
+                return vm;
+            };
+            // Vollständig gelesen: Modul 5 = 15, Gesamt 15 – Gutachten sagt 15 -> keine Abweichung
+            const gOk83 = gesamtGegenprobe({ valuesMap: mkVm83(true),
+                extracted: { raws: [0, 0, 0, 0, 5, 0], weights: [0, 0, 0, 0, 15, 0], total: 15, pg: 0 } });
+            pruefeWahr('Gesamt-Gegenprobe: vollständige Lesung stimmt (keine Abweichung)', !!gOk83 && gOk83.abweichung === false);
+            // Besuche fehlen: Modul 5 = 10, Gesamt 10 – Gutachten sagt 15 -> Abweichung, Modul 5 benannt
+            const gBug83 = gesamtGegenprobe({ valuesMap: mkVm83(false),
+                extracted: { raws: [0, 0, 0, 0, 5, 0], weights: [0, 0, 0, 0, 15, 0], total: 15, pg: 0 } });
+            pruefeWahr('Gesamt-Gegenprobe: fehlende Besuchszeilen werden erkannt', !!gBug83 && gBug83.abweichung === true);
+            pruefe('Gesamt-Gegenprobe: aus den Kriterien 10', gBug83.ausKriterien, 10);
+            pruefe('Gesamt-Gegenprobe: laut Gutachten 15', gBug83.laut, 15);
+            pruefeWahr('Gesamt-Gegenprobe benennt Modul 5 (10 statt 15)',
+                gBug83.module.some(m => m.modul === 5 && Math.round(m.laut) === 15 && Math.round(m.ausKriterien) === 10));
+            // Ohne ausgewiesene Gesamtpunktzahl keine Falschmeldung
+            pruefeWahr('Ohne Gesamtpunktzahl keine Gegenprobe',
+                gesamtGegenprobe({ valuesMap: mkVm83(false), extracted: { raws: [0, 0, 0, 0, 0, 0], weights: [0, 0, 0, 0, 0, 0], total: 0, pg: 0 } }) === null);
+        }
+
         // ---------- 78. Lokale Vorab-Füllung trägt keine unplausiblen Angaben ein ----------
         /* Gemeldet mit Bild: Nach KI-Abbruch füllte die lokale Reserve den Namen mit
            „Frau Vorgangsnummer Anja", die Versicherungs-Nr. mit „Hinweis" und die Diagnosen

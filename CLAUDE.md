@@ -3,13 +3,16 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Mastercode: v67.04** (Stand 03.12.2026). Geprüfter, freigegebener Referenzstand –
-Git-Tag `v67.04-master` (Vorgänger `v67.03-master`). Selbsttest 2162/2162 grün, alle
-JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Die Kognition erscheint im
-Erst-/Höherstufungsantrag jetzt als GITTER „Kognitive Einschränkungen" – alle elf Modul-2-
-Kriterien als Zeilen, vier Spalten (vorhanden/selbständig · größtenteils · in geringem Maße ·
-nicht vorhanden), Kreuz in der erfassten Spalte (Regel 82, löst die 2-Spalten-Tabelle aus
-Regel 80 ab). End-to-end über `buildHoeherstufung` bestätigt. Wiederherstellungspunkt für alles Weitere.
+**Mastercode: v67.05** (Stand 07.12.2026). Geprüfter, freigegebener Referenzstand –
+Git-Tag `v67.05-master` (Vorgänger `v67.04-master`). Selbsttest 2168/2168 grün, alle
+JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: GESAMT-Gegenprobe beim
+Einlesen (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
+Gesamt 43,75 aus; beim Einlesen fehlten die Besuchszeilen 4.5.13/4.5.14, Modul 5 kam mit 10/
+38,75 – und KEINE Prüfung schlug an, weil die Gegenproben nur die gedruckten EINZELpunkte je
+Modul vergleichen (bei Modul 5 oft nicht erfasst). Die neue Gesamt-Gegenprobe hängt an der
+ausgewiesenen Gesamtpunktzahl und den gewichteten Punkten je Modul und benennt das
+abweichende Modul. Die Modul-5-Rechnung selbst ist korrekt (gegen SGB XI Anlage 2 und
+wasmirzusteht.de geprüft) und bleibt unangetastet. Wiederherstellungspunkt für alles Weitere.
 
 ## Was die App ist
 Lokale Web-App für einen Pflegeberater (Familiara GmbH). Liest deutsche Pflegegutachten
@@ -1500,6 +1503,37 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    Stufe→Spalte stimmt (4.2.5→1, 4.2.1→0), Überschrift/Spalten/Kriteriumstitel im HTML, Gitter
    steht im Befundblock.
 
+83. **Gesamt-Gegenprobe beim Einlesen** (`gesamtGegenprobe`, `rvZeigeGesamtGegenprobe` in
+   `js/auslese.js`). Gemeldet mit Bildern (Medicproof, Fall Dopczynski): Das Gutachten wies
+   Modul 5 mit **15** gewichteten Punkten und **43,75** Gesamtpunkten aus. Beim Einlesen des
+   Vorgutachtens wurden die Besuchszeilen **4.5.13** (2× pro Monat) und **4.5.14** (2× pro
+   Woche) nicht erfasst – Gruppe C blieb 0, Modul 5 kam mit 3 Einzelpunkten / 10 gewichtet
+   heraus, Gesamt 38,75 – und **KEINE** Prüfung schlug an.
+   - **Die Rechnung war nie das Problem.** Mit vollständiger Eingabe rechnet die App exakt 15
+     (Gruppe A 4.5.1 1×/Woche → 0, Gruppe B 4.5.11 5×/Tag → 3, Gruppe C 4.5.13 2×M + 4.5.14 2×W
+     = 10,6 → 2; Summe 5 → 15 gewichtet). Gegen SGB XI Anlage 2 (Einzel→gewichtet, Modul 1/2
+     „geringe" ab 2 Einzelpunkten) und die Besuchs-Faktoren/Schwellen (1/4,3 bzw. 8,6/2;
+     4,3/8,6/12,9/60) geprüft – `MODUL_SPANNEN` und `m5Gruppen` bleiben unangetastet. „Kognition
+     Einzel 1 → 0,00 gewichtet" ist ebenfalls korrekt (nicht ändern).
+   - **Die LÜCKE war die Gegenprobe.** `modulGegenprobe`, `modulSummeAufQuellen` und der Melder
+     (Regel 70/77) vergleichen ausschließlich die gedruckten **Einzelpunkte** je Modul
+     (`extracted.raws`) und überspringen ein Modul stillschweigend, wenn die nicht erfasst sind.
+     Viele Ergebnisblöcke drucken je Modul nur die **gewichteten** Punkte und die
+     **Gesamtpunktzahl** – dann fehlt der Vergleichsmaßstab. `rvPruefePlausibel` prüft nur
+     Pflegegrad gegen eigene Punktzahl, nicht die Kriterien gegen die Gesamtsumme.
+   - **Neu, rein additiv (Regel 11 unberührt):** `gesamtGegenprobe` rechnet die eingelesenen
+     Kriterien zusammen und vergleicht die Gesamtpunktzahl mit der ausgewiesenen
+     (`extracted.total` bzw. Feld „Gesamtpunkte") UND die gewichteten Punkte je Modul mit den
+     gedruckten (`extracted.weights`, wo vorhanden); `rvZeigeGesamtGegenprobe` warnt sichtbar in
+     der Prüfansicht (`#rev-gesamt-pruefung`) und benennt das abweichende Modul. Ändert keine
+     Bewertung. Selbsttest „83": vollständige Lesung = keine Abweichung; fehlende Besuchszeilen
+     = Abweichung, aus den Kriterien 10 / laut Gutachten 15, Modul 5 benannt; ohne
+     Gesamtpunktzahl keine Falschmeldung.
+   - **Offen:** Das eigentliche **Lesen** der zwei Besuchszeilen aus genau diesem Medicproof-
+     Gutachten (warum der lokale Leser/die KI sie übersprang) braucht die Original-PDF zur
+     Reproduktion – noch nicht behoben. Die Gesamt-Gegenprobe macht den Fehler ab jetzt
+     sichtbar; der Berater kann die zwei Zeilen im Vorgutachten berichtigen, dann stimmt alles.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1564,8 +1598,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2162 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 6 Kognition-Gitter + 3 Versionsnummer).
+Der Selbsttest umfasst 2168 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 6 Kognition-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
