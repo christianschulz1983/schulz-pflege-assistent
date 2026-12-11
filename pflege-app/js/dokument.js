@@ -106,6 +106,9 @@ function buildStellungnahme(notesOverride, begruendungen, allgemeinText) {
             const m5 = (d.m === 5 && typeof m5WirkungSatz === 'function')
                 ? m5WirkungSatz(d.nr, 'orig', 'own') : '';
             if (m5) body += `<div class="m5-wirkung">${esc(nummernImText(m5, org))}</div>`;
+            // Abhängigkeit 4.2.6 <-> 4.6.1 (Regel 85): gerechneter Stützsatz, wenn beide eingeschränkt sind.
+            const koppel = (typeof koppelSatz === 'function') ? koppelSatz(d.nr, 'own') : '';
+            if (koppel) body += `<div class="m5-wirkung">${esc(nummernImText(koppel, org))}</div>`;
             // Zugeordnete ärztliche Unterlagen („Beigefügt: Anlage 1 …") – wie in der Anhörung
             if (typeof anlagenVerweisHtml === 'function') body += anlagenVerweisHtml(d.nr);
             // data-ai: stammt der Text von der KI? Ersatzbloecke werden beim naechsten Mal nachgeholt.

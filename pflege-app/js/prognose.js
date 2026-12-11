@@ -277,6 +277,41 @@ function tragfaehigkeitHtml() {
             Die App ändert dabei nichts an Ihren Bewertungen – sie weist nur auf die Voraussetzungen der Richtlinien hin.</p>`);
 }
 
+/* Abhängigkeit 4.2.6 <-> 4.6.1 (Regel 85): widersprüchliche Wertung erkennen und die
+   Anhebung des auf „selbständig" stehenden Kriteriums vorschlagen. Gilt für ALLE Vorgänge. */
+function koppelHtml() {
+    const f = (typeof entscheidungKoppelFund === 'function') ? entscheidungKoppelFund('own') : null;
+    if (!f) return '';
+    return karte('Bitte prüfen: Wertungen 4.2.6 und 4.6.1 passen nicht zusammen', 'var(--red)',
+        `<div class="hinweis-warnung" style="margin-bottom:10px">`
+        + nrKnopf(f.partner, f.partnerTitel) + ' ist mit „' + escapeHtml(f.partnerLabel) + '" gewertet, '
+        + nrKnopf(f.anheben, f.titel) + ' aber mit „selbständig / unbeeinträchtigt". Das Treffen von '
+        + 'Entscheidungen im Alltagsleben (4.2.6) und die Gestaltung des Tagesablaufs (4.6.1) bedingen '
+        + 'einander: Wer den Tagesablauf nicht mehr vollständig selbständig gestaltet, trifft auch die '
+        + 'Entscheidungen darüber nicht mehr uneingeschränkt selbständig – und umgekehrt. '
+        + nrKnopf(f.anheben, '') + ' sollte deshalb mindestens mit „' + escapeHtml(f.zielLabel) + '" gewertet werden.'
+        + `</div>`
+        + `<button class="btn btn-secondary" style="padding:6px 14px;font-size:12px" `
+        + `onclick="koppelUebernehmen('${escapeHtml(f.anheben)}')">`
+        + escapeHtml(f.anheben) + ' auf „' + escapeHtml(f.zielLabel) + '" anheben</button>'
+        + `<p style="font-size:11px;color:var(--text-muted);line-height:1.6;margin-top:8px">
+            Die App ändert nichts von selbst – erst Ihr Klick übernimmt den Vorschlag. Danach steht die
+            passende, gerechnete Begründung in der Stellungnahme.</p>`);
+}
+
+// Den Vorschlag übernehmen: das 0-Kriterium auf Stufe 1 anheben (wie eine Hand-Bewertung,
+// Regel 11), Tabelle und Analyse nachziehen (Muster: uebernehmeVorschlaege).
+function koppelUebernehmen(nr) {
+    const it = ITEMS.find(i => i.nr === nr);
+    if (!it) return;
+    let cur = parseInt(stateEigene.values[it.id], 10); if (isNaN(cur)) cur = 0;
+    if (cur < 1 && typeof setzeBewertung === 'function') setzeBewertung('own', it.id, 1, 'berater');
+    if (typeof fillTable === 'function') fillTable('own');
+    if (typeof calculate === 'function') calculate('own');
+    if (typeof showToast === 'function') showToast(nr + ' auf „' + (it.opts[1] || 'größtenteils vorhanden')
+        + '" angehoben. Bitte prüfen und die Stellungnahme neu erstellen.', 'success');
+}
+
 /* Die Karten auf Reiter „Einschätzung". Je Vorgang das, was dort trägt. */
 function renderAnalyseBereich() {
     const ziel = document.getElementById('analyse-bereich');
@@ -288,5 +323,6 @@ function renderAnalyseBereich() {
     if (modus === 'hoeherstufung' || modus === 'widerspruch') teile.push(risikoHtml());
     if (modus === 'widerspruch') { teile.push(schwellenHtml()); teile.push(quervergleichHtml()); }
     teile.push(tragfaehigkeitHtml());
+    teile.push(koppelHtml());          // 4.2.6 <-> 4.6.1, alle Vorgänge (Regel 85)
     ziel.innerHTML = teile.filter(Boolean).join('');
 }

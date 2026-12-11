@@ -3165,6 +3165,51 @@ async function selbsttest() {
                 if (m1alt === undefined) delete stateEigene.values[i1]; else stateEigene.values[i1] = m1alt;
                 if (m62alt === undefined) delete stateEigene.values[i62]; else stateEigene.values[i62] = m62alt;
             }
+            // ---------- 85. Abhängigkeit 4.2.6 <-> 4.6.1 ----------
+            /* 4.2.6 (Treffen von Entscheidungen) und 4.6.1 (Gestaltung des Tagesablaufs) sind am
+               Null-Schwellenwert gekoppelt: genau eines auf „selbständig" (0), das andere
+               eingeschränkt (>=1) ist widersprüchlich. Erkennen, Anheben vorschlagen, Satz in der
+               Stellungnahme. */
+            if (typeof entscheidungKoppelFund === 'function' && typeof koppelSatz === 'function') {
+                const i26 = krit('4.2.6').id, i61 = krit('4.6.1').id;
+                const a26 = stateEigene.values[i26], a61 = stateEigene.values[i61];
+                const setz = (v26, v61) => { stateEigene.values[i26] = v26; stateEigene.values[i61] = v61; };
+                // beide 0 -> kein Fund
+                setz(0, 0);
+                pruefeWahr('Koppel: beide selbständig -> kein Widerspruch', entscheidungKoppelFund('own') === null);
+                // beide eingeschränkt -> kein Fund, aber Stützsatz
+                setz(1, 2);
+                pruefeWahr('Koppel: beide eingeschränkt -> kein Widerspruch', entscheidungKoppelFund('own') === null);
+                pruefeWahr('Koppel: Stützsatz bei 4.2.6, wenn beide eingeschränkt',
+                    koppelSatz('4.2.6', 'own').indexOf('untrennbarem Zusammenhang') !== -1
+                    && koppelSatz('4.2.6', 'own').indexOf('4.6.1') !== -1);
+                pruefeWahr('Koppel: Stützsatz auch bei 4.6.1', koppelSatz('4.6.1', 'own').length > 0);
+                // 4.6.1 eingeschränkt, 4.2.6 = 0 -> 4.2.6 anheben
+                setz(0, 1);
+                const f1 = entscheidungKoppelFund('own');
+                pruefeWahr('Koppel: 4.6.1>=1 & 4.2.6=0 -> 4.2.6 anheben', !!f1 && f1.anheben === '4.2.6' && f1.partner === '4.6.1');
+                pruefe('Koppel: Ziel-Label 4.2.6 ist Stufe 1', f1 ? f1.zielLabel : '', krit('4.2.6').opts[1]);
+                pruefeWahr('Koppel: kein Stützsatz, solange nur eines eingeschränkt ist', koppelSatz('4.2.6', 'own') === '');
+                // 4.2.6 eingeschränkt, 4.6.1 = 0 -> 4.6.1 anheben
+                setz(2, 0);
+                const f2 = entscheidungKoppelFund('own');
+                pruefeWahr('Koppel: 4.2.6>=1 & 4.6.1=0 -> 4.6.1 anheben', !!f2 && f2.anheben === '4.6.1' && f2.partnerStufe === 2);
+                // Karte erscheint bei Widerspruch, ist leer bei Konsistenz
+                if (typeof koppelHtml === 'function') {
+                    pruefeWahr('Koppel: Analyse-Karte zeigt den Übernehmen-Knopf', koppelHtml().indexOf('koppelUebernehmen') !== -1);
+                    setz(0, 0);
+                    pruefe('Koppel: Karte leer bei konsistenter Wertung', koppelHtml(), '');
+                }
+                // Übernehmen hebt das 0-Kriterium auf Stufe 1
+                if (typeof koppelUebernehmen === 'function') {
+                    setz(0, 1);
+                    koppelUebernehmen('4.2.6');
+                    pruefe('Koppel: Übernehmen hebt 4.2.6 auf Stufe 1', parseInt(stateEigene.values[i26], 10), 1);
+                }
+                pruefeWahr('Koppel: anderes Kriterium bekommt keinen Satz', koppelSatz('4.1.1', 'own') === '');
+                if (a26 === undefined) delete stateEigene.values[i26]; else stateEigene.values[i26] = a26;
+                if (a61 === undefined) delete stateEigene.values[i61]; else stateEigene.values[i61] = a61;
+            }
             // ---------- 81. Sichtbare Versionsnummer im Seitenkopf ----------
             // Damit ein Cache-Problem vom echten Fehler zu unterscheiden ist (Regel 81).
             if (typeof document !== 'undefined') {

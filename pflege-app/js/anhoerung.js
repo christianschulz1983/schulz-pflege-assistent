@@ -420,6 +420,9 @@ function buildAnhoerung(notesOverride, begruendungen, allgemeinText) {
             const m5 = (l.item && l.item.m === 5 && typeof m5WirkungSatz === 'function')
                 ? m5WirkungSatz(l.nr, 'zweit', 'own') : '';
             if (m5) body += `<div class="m5-wirkung">${esc(nummernImText(m5, org))}</div>`;
+            // Abhängigkeit 4.2.6 <-> 4.6.1 (Regel 85): gerechneter Stützsatz, wenn beide eingeschränkt sind.
+            const koppel = (typeof koppelSatz === 'function') ? koppelSatz(l.nr, 'own') : '';
+            if (koppel) body += `<div class="m5-wirkung">${esc(nummernImText(koppel, org))}</div>`;
             const kipp = l.kipptAllein
                 ? `<div>Bereits die richtlinienkonforme Wertung dieses einen Kriteriums ergäbe ${esc(pgSatz(l.pgMit))}.</div>` : '';
             const anl = (typeof anlagenVerweisHtml === 'function') ? anlagenVerweisHtml(l.nr) : '';

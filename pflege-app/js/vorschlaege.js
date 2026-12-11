@@ -34,6 +34,16 @@ Beispiele für FALSCHE Zuordnung (so nicht):
   des Unterkörpers (4.4.6) ist es höchstens ein Indiz, nie die einzige Begründung. Tragend ist, was
   beim Kleiden selbst nicht gelingt, etwa: „Das An- und Ausziehen der Socken gelingt nicht
   selbständig, da die Handkraft reduziert ist und die Sprunggelenke nicht erreicht werden."
+- „Treffen von Entscheidungen im Alltagsleben" (4.2.6) misst das selbständige ABWÄGEN und
+  AUSWÄHLEN zwischen Handlungsmöglichkeiten des Alltags (z. B. Kleidung nach Wetter wählen,
+  Reihenfolge von Tätigkeiten festlegen, in bekannten Routinen sicher, in unbekannten Situationen
+  nicht) – NICHT das Verstehen/Verarbeiten von Informationen (das ist 4.2.7) und nicht das
+  Erinnern (4.2.4). Begründe 4.2.6 nur mit der Entscheidungsfähigkeit selbst.
+- ABHÄNGIGKEIT 4.2.6 <-> 4.6.1: Das Treffen von Entscheidungen im Alltagsleben (4.2.6) und die
+  Gestaltung des Tagesablaufs einschließlich der Anpassung an Veränderungen (4.6.1) bedingen
+  einander – die Tagesstrukturierung ist selbst eine fortlaufende Alltagsentscheidung. Ist das
+  eine eingeschränkt, ist es das andere auch; verweise in der Begründung des einen auf die
+  Einschränkung des anderen, wenn beide eingeschränkt gewertet sind.
 Trägt das Material zu diesem ${e} nichts Einschlägiges, lasse den Punkt weg – erfinde nichts und
 borge keine Begründung aus einem fremden ${e}.
 `;
@@ -330,6 +340,66 @@ function m5WirkungSatz(nr, von, nach) {
            + 'Bewertungsspanne der Richtlinien fallen (' + m5SpannenText(einzelN) + ').';
     }
     return s;
+}
+
+/* ---- Abhängigkeit 4.2.6 (Treffen von Entscheidungen im Alltagsleben) <-> 4.6.1
+   (Gestaltung des Tagesablaufs und Anpassung an Veränderungen) — Regel 85 --------------
+   Vorgabe des Verfassers: Die Tagesstrukturierung IST eine fortlaufende Alltagsentscheidung.
+   Deshalb können beide Kriterien nicht auseinanderfallen: Ist eines mit einer Einschränkung
+   gewertet (Stufe >= 1), muss es das andere auch sein. Fällt genau EINES auf „selbständig/
+   unbeeinträchtigt" (Stufe 0) und das andere ist eingeschränkt, ist das widersprüchlich.
+   Richtungen (symmetrisch, am Null-Schwellenwert gekoppelt):
+     4.6.1 >= 1 (mind. „überwiegend selbständig")  ->  4.2.6 muss >= 1 (mind. „größtenteils vorhanden")
+     4.2.6 >= 1 (mind. „größtenteils vorhanden")   ->  4.6.1 muss >= 1 (mind. „überwiegend selbständig")
+   Die App erkennt den Widerspruch, schlägt die Anhebung des 0-Kriteriums auf mindestens
+   Stufe 1 vor (Regel 11: nur Vorschlag, der Berater übernimmt per Klick) und fügt die
+   GERECHNETE Begründung in die Stellungnahme ein. Gilt für ALLE vier Vorgänge.
+   Rein gerechnet, keine KI, kein erfundenes BRi-Zitat (Regel 4 – kein Text in „…"). */
+const KOPPEL_ENTSCHEIDUNG = { a: '4.2.6', b: '4.6.1' };
+
+function koppelStufe(nr, pref) {
+    if (typeof ITEMS === 'undefined') return 0;
+    const it = ITEMS.find(i => i.nr === nr);
+    if (!it || typeof zustandZu !== 'function') return 0;
+    let s = parseInt(zustandZu(pref).values[it.id], 10);
+    return isNaN(s) ? 0 : Math.max(0, Math.min(3, s));
+}
+
+/* Liefert den Widerspruch oder null. `anheben` ist das Kriterium auf Stufe 0, das auf
+   mindestens Stufe 1 angehoben werden müsste; `partner` ist das bereits eingeschränkte. */
+function entscheidungKoppelFund(pref) {
+    if (typeof ITEMS === 'undefined') return null;
+    const sa = koppelStufe(KOPPEL_ENTSCHEIDUNG.a, pref);
+    const sb = koppelStufe(KOPPEL_ENTSCHEIDUNG.b, pref);
+    if ((sa === 0) === (sb === 0)) return null;      // beide 0 oder beide >=1: konsistent
+    const baue = (nr, gegen, gegenStufe) => {
+        const it = ITEMS.find(i => i.nr === nr), gi = ITEMS.find(i => i.nr === gegen);
+        return { anheben: nr, titel: it ? it.title : nr, zielLabel: it ? it.opts[1] : '',
+                 partner: gegen, partnerTitel: gi ? gi.title : gegen,
+                 partnerLabel: (gi && gi.opts[gegenStufe]) ? gi.opts[gegenStufe] : '', partnerStufe: gegenStufe };
+    };
+    return sa === 0 ? baue(KOPPEL_ENTSCHEIDUNG.a, KOPPEL_ENTSCHEIDUNG.b, sb)
+                    : baue(KOPPEL_ENTSCHEIDUNG.b, KOPPEL_ENTSCHEIDUNG.a, sa);
+}
+
+/* Gerechneter Begründungssatz für die Stellungnahme. Greift NUR, wenn `nr` eines der beiden
+   gekoppelten Kriterien ist UND BEIDE eingeschränkt gewertet sind (Stufe >= 1) – dann stützen
+   sie sich gegenseitig. Steht nur eines auf Einschränkung, wäre die Kopplung keine Stütze,
+   sondern genau der Widerspruch, den die Analyse-Karte anzeigt. „Nr." als Hinweiswort, damit
+   die Nummern bei Medicproof korrekt auf 5.x.y umgestellt werden (Regel 14). */
+function koppelSatz(nr, pref) {
+    if (nr !== KOPPEL_ENTSCHEIDUNG.a && nr !== KOPPEL_ENTSCHEIDUNG.b) return '';
+    const sa = koppelStufe(KOPPEL_ENTSCHEIDUNG.a, pref);
+    const sb = koppelStufe(KOPPEL_ENTSCHEIDUNG.b, pref);
+    if (sa === 0 || sb === 0) return '';
+    return 'Nach den Begutachtungs-Richtlinien stehen das Treffen von Entscheidungen im '
+         + 'Alltagsleben (Nr. ' + KOPPEL_ENTSCHEIDUNG.a + ') und die Gestaltung des Tagesablaufs '
+         + 'einschließlich der Anpassung an Veränderungen (Nr. ' + KOPPEL_ENTSCHEIDUNG.b + ') in '
+         + 'untrennbarem Zusammenhang: Die Tagesstrukturierung ist selbst eine fortlaufende '
+         + 'Alltagsentscheidung, sodass eine Einschränkung beim einen Kriterium ohne eine '
+         + 'entsprechende Einschränkung beim anderen fachlich nicht schlüssig wäre. Beide sind '
+         + 'hier übereinstimmend mit einer Einschränkung der Selbständigkeit bewertet und '
+         + 'stützen sich damit gegenseitig.';
 }
 
 /* Dieselbe Erklärung für den ANTRAG – ohne Gegenüberstellung.

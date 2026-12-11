@@ -191,11 +191,16 @@ function lebensbereicheHtml(bereiche, texte, org) {
             ? nummernImText(txt, org).split(/\n\s*\n/).map(p => `<div>${esc(p.trim()).replace(/\n/g, '<br>')}</div>`).join('')
             : '';
         const m5 = (b.m === 5) ? `<div class="m5-wirkung">${esc(m5ModulSatz('own'))}</div>` : '';
+        // Abhängigkeit 4.2.6 (Modul 2) <-> 4.6.1 (Modul 6) — Regel 85. Gerechneter Stützsatz
+        // im jeweiligen Lebensbereich, wenn beide eingeschränkt sind.
+        const koppelNr = b.m === 2 ? '4.2.6' : (b.m === 6 ? '4.6.1' : null);
+        const koppelTxt = (koppelNr && typeof koppelSatz === 'function') ? koppelSatz(koppelNr, 'own') : '';
+        const koppel = koppelTxt ? `<div class="m5-wirkung">${esc(nummernImText(koppelTxt, org))}</div>` : '';
         return `<div class="crit bereich" data-nr="${esc(b.nr)}" data-vals="${esc(b.sig)}" data-ai="${txt ? '1' : '0'}">`
              + `<div class="ct">${esc(modulNr(b.m, org))} ${esc(b.titel)}</div>`
              + absaetze
              + `<div class="bereich-wertung">Einschätzung: ${esc(bereichEinschaetzung(b, org))}</div>`
-             + m5 + `</div>`;
+             + m5 + koppel + `</div>`;
     }).join('');
 }
 

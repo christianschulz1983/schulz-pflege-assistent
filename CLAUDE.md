@@ -3,14 +3,15 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Mastercode: v67.06** (Stand 11.12.2026). Geprüfter, freigegebener Referenzstand –
-Git-Tag `v67.06-master` (Vorgänger `v67.05-master`). Selbsttest 2170/2170 grün, alle
-JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Das Gitter im Antrag
-heißt jetzt „Kognitiver Befund / Psychische Problemlagen" und umfasst Modul 2 (4.2.1–4.2.11)
-UND Modul 6 (4.6.1–4.6.6), vier Spalten wie im Begutachtungsformular (Regel 84, erweitert
-Regel 82). Dadurch bis zu 8 Antragsseiten (`LAENGE.antragSeitenMax` von 7 auf 8). End-to-end
-über `buildHoeherstufung` bestätigt (17 Zeilen, 17 Kreuze). Vorgänger-Stand: GESAMT-Gegenprobe
-beim Einlesen (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
+**Mastercode: v67.07** (Stand 11.12.2026). Geprüfter, freigegebener Referenzstand –
+Git-Tag `v67.07-master` (Vorgänger `v67.06-master`). Selbsttest 2182/2182 grün, alle
+JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Abhängigkeit 4.2.6
+(Treffen von Entscheidungen) ↔ 4.6.1 (Gestaltung des Tagesablaufs) – am Null-Schwellenwert
+gekoppelt; die App erkennt den Widerspruch, schlägt die Anhebung des 0-Kriteriums vor und
+fügt einen gerechneten Stützsatz in die Stellungnahme ein; die KI wird auf die korrekte
+BRi-Bedeutung von 4.2.6 und die Kopplung hingewiesen (Regel 85, alle Vorgänge). End-to-end
+über `buildHoeherstufung` bestätigt. Vorgänger-Stand: Gitter „Kognitiver Befund / Psychische
+Problemlagen" mit Modul 2 + Modul 6 (Regel 84). Davor: GESAMT-Gegenprobe (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
 Gesamt 43,75 aus; beim Einlesen fehlten die Besuchszeilen 4.5.13/4.5.14, Modul 5 kam mit 10/
 38,75 – und KEINE Prüfung schlug an, weil die Gegenproben nur die gedruckten EINZELpunkte je
 Modul vergleichen (bei Modul 5 oft nicht erfasst). Die neue Gesamt-Gegenprobe hängt an der
@@ -1564,6 +1565,38 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    neue Überschrift und volle Spalten im HTML, Modul-2- und Modul-6-Titel erscheinen, Gitter
    steht im Befundblock.
 
+85. **Abhängigkeit 4.2.6 ↔ 4.6.1** (`entscheidungKoppelFund`, `koppelSatz` in
+   `js/vorschlaege.js`; `koppelHtml`, `koppelUebernehmen` in `js/prognose.js`). Vorgabe des
+   Verfassers mit Beispiel: Die KI begründete 4.2.6 „Treffen von Entscheidungen im Alltagsleben"
+   mit dem Verstehen/Verarbeiten von Informationen – das ist 4.2.7, nicht 4.2.6. Zudem müssen
+   4.2.6 und 4.6.1 „Gestaltung des Tagesablaufs und Anpassung an Veränderungen" **zusammen
+   passen**: Die Tagesstrukturierung IST eine fortlaufende Alltagsentscheidung.
+   - **Die Kopplung ist symmetrisch am Null-Schwellenwert:** Ist 4.6.1 mindestens „überwiegend
+     selbständig" (Stufe ≥ 1) gewertet, muss 4.2.6 mindestens „größtenteils vorhanden" (Stufe ≥ 1)
+     sein – und umgekehrt. Steht genau EINES auf „selbständig/unbeeinträchtigt" (Stufe 0) und das
+     andere ist eingeschränkt, ist das widersprüchlich. `entscheidungKoppelFund(pref)` liefert
+     dann, welches Kriterium auf mindestens Stufe 1 anzuheben ist.
+   - **Erkennen + vorschlagen (Regel 11):** Eine rote Karte auf Reiter „Einschätzung"
+     (`koppelHtml`, in `renderAnalyseBereich` für ALLE Vorgänge) benennt den Widerspruch, springt
+     per `nrKnopf` zum Kriterium und bietet einen Knopf „… anheben" (`koppelUebernehmen` → `setze-
+     Bewertung('own', …, 1, 'berater')` → `fillTable`/`calculate`, Muster `uebernehmeVorschlaege`).
+     Nichts wird von selbst gesetzt.
+   - **Gerechnete Argumentation in der Stellungnahme:** `koppelSatz(nr, pref)` liefert – NUR wenn
+     BEIDE eingeschränkt sind – einen Stützsatz, der die Kopplung nach den Begutachtungs-Richtlinien
+     erklärt (kein erfundenes Zitat, kein Text in „…", Regel 4; „Nr." als Hinweiswort, damit die
+     Nummern bei Medicproof auf 5.x.y umgestellt werden, Regel 14). Eingehängt je Kriterium im
+     Widerspruch (`js/dokument.js`), in der Anhörung (`js/anhoerung.js`) und – je Lebensbereich
+     Modul 2/Modul 6 – im Antrag (`lebensbereicheHtml` in `js/hoeherstufung.js`), jeweils neben dem
+     `m5WirkungSatz`.
+   - **KI-Erdung (Regel 68 erweitert):** `kriteriumZuordnungRegel` nennt jetzt ausdrücklich, dass
+     4.2.6 das Abwägen/Auswählen zwischen Handlungsmöglichkeiten misst (nicht das Verstehen von
+     Informationen = 4.2.7, nicht das Erinnern = 4.2.4) und die Kopplung zu 4.6.1. Läuft in allen
+     drei Prompt-Bauern. Die inhaltliche KI-Qualität ist nur mit gültigem Schlüssel prüfbar.
+   End-to-end über `buildHoeherstufung` bestätigt (Stützsatz im Antrag, leer wenn nur eines
+   eingeschränkt). Selbsttest „85": beide 0 / beide ≥1 → kein Fund; Stützsatz bei beiden ≥1 und
+   leer sonst; 4.6.1≥1 & 4.2.6=0 → 4.2.6 anheben (und umgekehrt); Karte zeigt den Knopf, ist leer
+   bei Konsistenz; Übernehmen hebt auf Stufe 1; fremdes Kriterium bekommt keinen Satz.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1628,8 +1661,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2170 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe).
+Der Selbsttest umfasst 2182 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
