@@ -30,8 +30,9 @@ const LAENGE = {
        leicht fünfzehn Begründungen zu je 150 Wörtern, also vier bis fünf Seiten. */
     antragBereichSaetzeMax: 5,
     antragBereichWoerterMax: 110,
-    // Richtwert für das ganze Antragsschriftstück (Vorgabe des Verfassers: rund 7 Seiten)
-    antragSeitenMax: 7
+    // Richtwert für das ganze Antragsschriftstück (Vorgabe des Verfassers: rund 7 Seiten;
+    // seit dem erweiterten Kognition-/Modul-6-Gitter (Regel 84) bis zu 8 Seiten)
+    antragSeitenMax: 8
 };
 
 function istAntragsModus() {

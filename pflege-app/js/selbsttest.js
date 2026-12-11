@@ -3136,28 +3136,34 @@ async function selbsttest() {
                 pruefe('Problemlagen-Tabelle: ohne Problemlage leer', psycheTabelleHtml(), '');
                 psycheListe = merkPsy;
             }
-            // ---------- 82. Kognitive Einschränkungen als Gitter (Modul 2) ----------
+            // ---------- 82/84. Gitter „Kognitiver Befund / Psychische Problemlagen" (Modul 2 + Modul 6) ----------
             if (typeof kognitionGitterHtml === 'function' && typeof befundBlock === 'function') {
-                const i5 = krit('4.2.5').id, i1 = krit('4.2.1').id;
-                const m5alt = stateEigene.values[i5], m1alt = stateEigene.values[i1];
-                stateEigene.values[i5] = 1;   // größtenteils vorhanden (Spalte 2)
-                stateEigene.values[i1] = 0;   // vorhanden/selbständig (Spalte 1)
+                const i5 = krit('4.2.5').id, i1 = krit('4.2.1').id, i62 = krit('4.6.2').id;
+                const m5alt = stateEigene.values[i5], m1alt = stateEigene.values[i1], m62alt = stateEigene.values[i62];
+                stateEigene.values[i5] = 1;    // größtenteils vorhanden (Spalte 2)
+                stateEigene.values[i1] = 0;    // vorhanden/selbständig (Spalte 1)
+                stateEigene.values[i62] = 3;   // Modul 6: nicht vorhanden/unselbständig (Spalte 4)
                 const daten82 = kognitionGitterDaten();
-                pruefe('Kognition-Gitter: alle 11 Modul-2-Kriterien als Zeile', daten82.length, 11);
+                pruefe('Kognition-Gitter: 11 Modul-2 + 6 Modul-6 = 17 Zeilen', daten82.length, 17);
                 const d5 = daten82.find(d => d.titel === krit('4.2.5').title);
                 const d1 = daten82.find(d => d.titel === krit('4.2.1').title);
+                const d62 = daten82.find(d => d.titel === krit('4.6.2').title);
                 pruefe('Kognition-Gitter: 4.2.5 steht in Spalte „größtenteils" (Stufe 1)', d5 ? d5.stufe : -1, 1);
                 pruefe('Kognition-Gitter: 4.2.1 steht in Spalte „selbständig" (Stufe 0)', d1 ? d1.stufe : -1, 0);
+                pruefe('Kognition-Gitter: 4.6.2 (Modul 6) steht in Spalte „nicht vorhanden" (Stufe 3)', d62 ? d62.stufe : -1, 3);
                 const html82 = kognitionGitterHtml();
-                pruefeWahr('Kognition-Gitter: Überschrift und Spalten im HTML',
-                    html82.includes('Kognitive Einschränkungen') && html82.includes('größtenteils')
-                    && html82.includes('nicht'));
-                pruefeWahr('Kognition-Gitter: Kriteriumstitel erscheint',
+                pruefeWahr('Kognition-Gitter: neue Überschrift und Spalten im HTML',
+                    html82.includes('Kognitiver Befund / Psychische Problemlagen')
+                    && html82.includes('überwiegend selbständig') && html82.includes('überwiegend unselbständig'));
+                pruefeWahr('Kognition-Gitter: Modul-2-Kriteriumstitel erscheint',
                     html82.includes(escapeHtml(krit('4.2.5').title)));
+                pruefeWahr('Kognition-Gitter: Modul-6-Kriteriumstitel erscheint',
+                    html82.includes(escapeHtml(krit('4.6.2').title)));
                 pruefeWahr('Kognition-Gitter steht im Befundblock',
-                    befundBlock().includes('Kognitive Einschränkungen'));
+                    befundBlock().includes('Kognitiver Befund / Psychische Problemlagen'));
                 if (m5alt === undefined) delete stateEigene.values[i5]; else stateEigene.values[i5] = m5alt;
                 if (m1alt === undefined) delete stateEigene.values[i1]; else stateEigene.values[i1] = m1alt;
+                if (m62alt === undefined) delete stateEigene.values[i62]; else stateEigene.values[i62] = m62alt;
             }
             // ---------- 81. Sichtbare Versionsnummer im Seitenkopf ----------
             // Damit ein Cache-Problem vom echten Fehler zu unterscheiden ist (Regel 81).

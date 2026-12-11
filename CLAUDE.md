@@ -3,10 +3,14 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Mastercode: v67.05** (Stand 07.12.2026). Geprüfter, freigegebener Referenzstand –
-Git-Tag `v67.05-master` (Vorgänger `v67.04-master`). Selbsttest 2168/2168 grün, alle
-JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: GESAMT-Gegenprobe beim
-Einlesen (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
+**Mastercode: v67.06** (Stand 11.12.2026). Geprüfter, freigegebener Referenzstand –
+Git-Tag `v67.06-master` (Vorgänger `v67.05-master`). Selbsttest 2170/2170 grün, alle
+JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Das Gitter im Antrag
+heißt jetzt „Kognitiver Befund / Psychische Problemlagen" und umfasst Modul 2 (4.2.1–4.2.11)
+UND Modul 6 (4.6.1–4.6.6), vier Spalten wie im Begutachtungsformular (Regel 84, erweitert
+Regel 82). Dadurch bis zu 8 Antragsseiten (`LAENGE.antragSeitenMax` von 7 auf 8). End-to-end
+über `buildHoeherstufung` bestätigt (17 Zeilen, 17 Kreuze). Vorgänger-Stand: GESAMT-Gegenprobe
+beim Einlesen (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
 Gesamt 43,75 aus; beim Einlesen fehlten die Besuchszeilen 4.5.13/4.5.14, Modul 5 kam mit 10/
 38,75 – und KEINE Prüfung schlug an, weil die Gegenproben nur die gedruckten EINZELpunkte je
 Modul vergleichen (bei Modul 5 oft nicht erfasst). Die neue Gesamt-Gegenprobe hängt an der
@@ -1534,6 +1538,32 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
      Reproduktion – noch nicht behoben. Die Gesamt-Gegenprobe macht den Fehler ab jetzt
      sichtbar; der Berater kann die zwei Zeilen im Vorgutachten berichtigen, dann stimmt alles.
 
+84. **Das Antrags-Gitter umfasst Modul 2 UND Modul 6** (`KOGNITION_GITTER_NRN`,
+   `kognitionGitterHtml` in `js/hoeherstufung.js`). Vorgabe des Verfassers mit Bild: Das
+   Begutachtungsformular führt unter der Überschrift **„Kognitiver Befund / Psychische
+   Problemlagen"** EIN Vier-Spalten-Gitter, in dem die elf Kriterien des Moduls 2 (4.2.1–4.2.11)
+   UND die sechs des Moduls 6 (4.6.1–4.6.6, „Gestaltung des Tagesablaufs" bis „Kontaktpflege zu
+   Personen außerhalb des direkten Umfelds") zusammenstehen – beide auf derselben
+   Selbständigkeits-Skala. Das erweitert Regel 82 (dort nur Modul 2, Titel „Kognitive
+   Einschränkungen").
+   - **Was sich änderte:** `KOGNITION_GITTER_NRN` um 4.6.1–4.6.6 ergänzt (17 Zeilen); die vier
+     Spaltenköpfe lauten jetzt voll wie im Formular („vorhanden/selbständig",
+     „größtenteils vorhanden/überwiegend selbständig", „in geringem Maße vorhanden/überwiegend
+     unselbständig", „nicht vorhanden/unselbständig"); die Überschrift heißt „Kognitiver Befund /
+     Psychische Problemlagen". Stufe 0..3 → Spalte 0..3, Kreuz je Zeile, direkt aus `stateEigene`.
+   - **Rein beschreibend (Regel 11)** – gerechnet wird weiter über die Lebensbereiche. Nur im
+     Erst- UND Höherstufungsantrag (`befundBlock`). Mobilität (Modul 1) bleibt außen vor
+     (Regel 19). Die Modul-3-Problemlagen stehen weiter als eigene Tabelle (Regel 79).
+   - **8 statt 7 Seiten:** Die sechs zusätzlichen Zeilen und die längeren Spaltenköpfe heben den
+     vollen Höherstufungsantrag auf 8 Seiten (genau der Effekt, vor dem Regel 80 gewarnt hatte).
+     Weil die Tabelle ausdrücklich gefordert ist, wurde `LAENGE.antragSeitenMax` bewusst von 7
+     auf 8 angehoben – nicht die Tabelle gekürzt. Der Selbsttest misst dynamisch gegen diesen Wert.
+   End-to-end über `buildHoeherstufung` bestätigt (Titel, volle Spaltenköpfe, 17 Zeilen,
+   17 Kreuze, Modul-2- und Modul-6-Zeile vorhanden). Selbsttest „82/84": 17 Zeilen (11+6),
+   Stufe→Spalte stimmt für ein Modul-2- (4.2.5→1, 4.2.1→0) und ein Modul-6-Kriterium (4.6.2→3),
+   neue Überschrift und volle Spalten im HTML, Modul-2- und Modul-6-Titel erscheinen, Gitter
+   steht im Befundblock.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1598,8 +1628,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2168 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 6 Kognition-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe).
+Der Selbsttest umfasst 2170 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle

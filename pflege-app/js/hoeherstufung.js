@@ -34,16 +34,22 @@ const BEFUND_GRUPPEN_DOPPELT = ['ernaehrung'];
    Moduls 3 stehen mit ihrer Einschätzung im Abschnitt „Einschränkungen in den
    Lebensbereichen". Standen sie auch hier, war jede Einschätzung zweimal im Dokument
    (Regel 17) – und das Schriftstück entsprechend länger. */
-/* Kognitive Einschränkungen als Gitter (Regel 82). Vorgabe des Verfassers mit Bild: Modul 2
-   soll im Antrag wie im Begutachtungsformular erscheinen – ALLE elf Kriterien als Zeilen, vier
-   Spalten (vorhanden/selbständig · größtenteils vorhanden · in geringem Maße vorhanden · nicht
-   vorhanden), das Kreuz in der Spalte der erfassten Stufe. Stufe 0..3 kommt direkt aus
+/* Gitter „Kognitiver Befund / Psychische Problemlagen" (Regel 82, erweitert in Regel 84).
+   Vorgabe des Verfassers mit Bild: Es soll im Antrag wie im Begutachtungsformular erscheinen –
+   ALLE elf Kriterien des Moduls 2 (4.2.1–4.2.11) UND ALLE sechs des Moduls 6 (4.6.1–4.6.6, von
+   „Gestaltung des Tagesablaufs" bis „Kontaktpflege zu Personen außerhalb des direkten Umfelds")
+   als Zeilen, vier Spalten (vorhanden/selbständig · größtenteils vorhanden/überwiegend
+   selbständig · in geringem Maße vorhanden/überwiegend unselbständig · nicht vorhanden/
+   unselbständig), das Kreuz in der Spalte der erfassten Stufe. Stufe 0..3 kommt direkt aus
    stateEigene (0 = selbständig). Rein beschreibend (Regel 11); gerechnet wird über die
    Lebensbereiche. Erst- UND Höherstufungsantrag (befundBlock wird nur dort genutzt). */
 const KOGNITION_GITTER_NRN = ['4.2.1', '4.2.2', '4.2.3', '4.2.4', '4.2.5', '4.2.6',
-    '4.2.7', '4.2.8', '4.2.9', '4.2.10', '4.2.11'];
-const KOGNITION_GITTER_SPALTEN = ['vorhanden/<br>bzw. selbständig', 'größtenteils<br>vorhanden',
-    'in geringem<br>Maße vorhanden', 'nicht<br>vorhanden'];
+    '4.2.7', '4.2.8', '4.2.9', '4.2.10', '4.2.11',
+    '4.6.1', '4.6.2', '4.6.3', '4.6.4', '4.6.5', '4.6.6'];
+const KOGNITION_GITTER_SPALTEN = ['vorhanden/<br>bzw. selbständig',
+    'größtenteils vorhanden/<br>bzw. überwiegend selbständig',
+    'in geringem Maße vorhanden/<br>bzw. überwiegend unselbständig',
+    'nicht vorhanden/<br>bzw. unselbständig'];
 function kognitionGitterDaten() {
     return KOGNITION_GITTER_NRN.map(nr => {
         const it = ITEMS.find(i => i.nr === nr);
@@ -62,7 +68,7 @@ function kognitionGitterHtml() {
         for (let s = 0; s < 4; s++) zellen += `<td style="text-align:center">${s === d.stufe ? 'X' : ''}</td>`;
         return `<tr><td>${escapeHtml(d.titel)}</td>${zellen}</tr>`;
     }).join('');
-    return `<h2>Kognitive Einschränkungen</h2><table><thead><tr><th></th>${kopf}</tr></thead><tbody>${zeilen}</tbody></table>`;
+    return `<h2>Kognitiver Befund / Psychische Problemlagen</h2><table><thead><tr><th></th>${kopf}</tr></thead><tbody>${zeilen}</tbody></table>`;
 }
 
 function befundBlock() {
@@ -71,9 +77,10 @@ function befundBlock() {
         if (BEFUND_GRUPPEN_DOPPELT.indexOf(g.id) !== -1) return;
         const zeilen = [];
         g.eintraege.forEach(e => {
-            // NBA-Kriterien stehen nicht als 2-Spalten-Zeile im Befund. Die Kognition (Modul 2)
-            // kommt stattdessen als eigenes Gitter (Regel 82, kognitionGitterHtml, unten);
-            // Mobilität (Modul 1) und Modul 6 bleiben außen vor (Regel 19).
+            // NBA-Kriterien stehen nicht als 2-Spalten-Zeile im Befund. Kognition (Modul 2)
+            // UND Modul 6 kommen stattdessen als gemeinsames Gitter „Kognitiver Befund /
+            // Psychische Problemlagen" (Regel 82/84, kognitionGitterHtml, unten); Mobilität
+            // (Modul 1) bleibt außen vor (Regel 19).
             if (e.nba) return;
             if (e.frei) {
                 const t = befundTexte[e.id];
@@ -91,8 +98,8 @@ function befundBlock() {
         (befundExtra[g.id] || []).forEach(x => {
             if ((x.titel || '').trim() || (x.text || '').trim()) zeilen.push([x.titel || '', x.text || '']);
         });
-        // Kognition (Modul 2) als Gitter „Kognitive Einschränkungen" VOR etwaigen freien
-        // Zusatzbefunden der Gruppe (Regel 82).
+        // Gitter „Kognitiver Befund / Psychische Problemlagen" (Modul 2 + Modul 6) VOR
+        // etwaigen freien Zusatzbefunden der Gruppe (Regel 82/84).
         if (g.id === 'kognition' && typeof kognitionGitterHtml === 'function') html += kognitionGitterHtml();
         if (zeilen.length) html += tabellenBlock(g.titel, ['Kriterium', 'Befund'], zeilen);
         // Psychische Problemlagen (Modul 3) als eigene Tabelle – direkt unter der Kognition
