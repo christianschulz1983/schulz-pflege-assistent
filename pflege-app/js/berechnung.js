@@ -485,6 +485,8 @@ function updateLiveCompRows() {
     // Reiter neu aufgebaut (js/basis.js). Von hier aus wird sie NICHT neu gezeichnet:
     // Das Neuzeichnen würde die Vorschlagsliste und die Stilvorlage im selben Reiter
     // verwerfen, und zwar bei jeder Reglerbewegung.
+    // Konflikt-Hinweis unter dem Gutachten-Kopffeld mitziehen (Regel 86).
+    if (typeof gutachtenKonfliktZeigen === 'function') gutachtenKonfliktZeigen();
 }
 
 /* Fussnote unter „Summe laut Vorgutachten": Gilt die Zusammenfassung des Gutachtens und

@@ -3210,6 +3210,46 @@ async function selbsttest() {
                 if (a26 === undefined) delete stateEigene.values[i26]; else stateEigene.values[i26] = a26;
                 if (a61 === undefined) delete stateEigene.values[i61]; else stateEigene.values[i61] = a61;
             }
+            // ---------- 86. Konflikt Gutachten-Zusammenfassung vs. Modulwerte ----------
+            /* Gemeldet (Herr Kaufmann): Gutachten „kein Pflegegrad / 10,00", die eingelesenen
+               Kriterien ergaben aber 20 / PG 1. Das Kopffeld zeigte 10, weil die Zusammenfassung
+               (stateOrig.extracted) die Rechnung bestimmt (Regel 48). Jetzt sichtbarer Hinweis +
+               Ein-Klick „Modulwerte verwenden" (Regel 86). */
+            if (typeof vorgutachtenAbweichung === 'function' && typeof gutachtenKonfliktZeigen === 'function') {
+                const sichOrig = JSON.stringify({ v: stateOrig.values, s: stateOrig.special, e: stateOrig.extracted || null });
+                const idN = (nr) => krit(nr).id;
+                // Kriterien, die 20 / PG 1 ergeben (Modul 4 = 7 Einzel -> 10, Modul 5 = 2 -> 10)
+                const vals86 = {};
+                ITEMS.filter(i => i.m === 5).forEach(i => { vals86[i.id] = { count: 0, period: 'W' }; });
+                [['4.4.2', 1], ['4.4.3', 2], ['4.4.4', 1], ['4.4.5', 1], ['4.4.6', 1], ['4.4.7', 1]].forEach(([nr, s]) => vals86[idN(nr)] = s);
+                vals86[idN('4.5.1')] = { count: 1, period: 'W' };
+                vals86[idN('4.5.14')] = { count: 2, period: 'W' };
+                stateOrig = { special: 0, kontinenz: { harn: null, stuhl: null }, values: vals86,
+                    extracted: { raws: [0, 0, 0, 0, 0, 0], weights: [0, 0, 0, 0, 0, 0], total: 10, pg: 0 } };
+                // Zusammenfassung (10) bestimmt die Rechnung
+                pruefe('Konflikt: mit Zusammenfassung rechnet die App 10', calculateInternal('orig').total, 10);
+                const a86 = vorgutachtenAbweichung();
+                pruefeWahr('Konflikt wird erkannt (10 laut Gutachten, 20 aus Kriterien)',
+                    !!a86 && a86.lautGutachten.total === 10 && a86.ausKriterien.total === 20 && a86.ausKriterien.pg === 1);
+                gutachtenKonfliktZeigen();
+                const kbox = document.getElementById('gutachten-konflikt');
+                pruefeWahr('Konflikt-Hinweis ist sichtbar mit Knopf',
+                    !!kbox && kbox.style.display === 'block' && kbox.innerHTML.indexOf('gutachtenModulwerteVerwenden') !== -1);
+                // Ein Klick „Modulwerte verwenden": Zusammenfassung weg, Rechnung = Kriterien
+                gutachtenModulwerteVerwenden();
+                pruefeWahr('Nach „Modulwerte verwenden": keine Zusammenfassung mehr', !stateOrig.extracted);
+                pruefe('Nach „Modulwerte verwenden": App rechnet 20', calculateInternal('orig').total, 20);
+                pruefe('Nach „Modulwerte verwenden": Pflegegrad 1', calculateInternal('orig').pg, 1);
+                pruefe('Kopffeld folgt den Kriterien (20,00)', (document.getElementById('stam-pts-manual') || {}).value, '20,00');
+                gutachtenKonfliktZeigen();
+                pruefe('Ohne Konflikt ist der Hinweis ausgeblendet', (document.getElementById('gutachten-konflikt') || {}).style.display, 'none');
+                // Stand wiederherstellen
+                const w = JSON.parse(sichOrig);
+                stateOrig = { special: w.s, kontinenz: { harn: null, stuhl: null }, values: w.v };
+                if (w.e) stateOrig.extracted = w.e;
+                if (typeof fillTable === 'function') { fillTable('orig'); }
+                if (typeof calculate === 'function') { calculate('orig'); calculate('own'); }
+            }
             // ---------- 81. Sichtbare Versionsnummer im Seitenkopf ----------
             // Damit ein Cache-Problem vom echten Fehler zu unterscheiden ist (Regel 81).
             if (typeof document !== 'undefined') {

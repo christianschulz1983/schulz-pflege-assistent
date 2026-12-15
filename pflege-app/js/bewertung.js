@@ -96,6 +96,51 @@ function vorgutachtenAbweichung() {
     };
 }
 
+/* KONFLIKT-HINWEIS mit Ein-Klick-Lösung (Regel 86). Weicht die vom Gutachten übernommene
+   Zusammenfassung (`stateOrig.extracted`) von den eingelesenen Modulwerten ab, bestimmt nach
+   Regel 48 die Zusammenfassung die Rechnung – das Kopffeld „Gesamtpunkte (Gutachten)" zeigt dann
+   ihre Summe, auch wenn die sichtbaren Kriterien etwas anderes ergeben. Gemeldet (Herr Kaufmann):
+   Gutachten „kein Pflegegrad / 10,00", die eingelesenen Kriterien ergaben aber 20,00 / Pflegegrad 1.
+   Eine stille Automatik kann NICHT entscheiden, welche Zahl stimmt – mal ist die Zusammenfassung
+   zu niedrig (dann gelten die Kriterien), mal unterlesen die Kriterien und die Zusammenfassung ist
+   richtig (Fall Dopczynski, Regel 83). Deshalb: sichtbarer Hinweis unter dem Kopffeld, der BEIDE
+   Zahlen nennt, mit einem Knopf „Modulwerte verwenden", der die Zusammenfassung verwirft, sodass die
+   Kriterien gelten. Regel 11 bleibt: keine Bewertung wird von selbst gesetzt. */
+function gutachtenKonfliktZeigen() {
+    const box = document.getElementById('gutachten-konflikt');
+    if (!box) return;
+    const a = (typeof vorgutachtenAbweichung === 'function') ? vorgutachtenAbweichung() : null;
+    if (!a) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const pkt = n => Number(n).toFixed(2).replace('.', ',');
+    const pgT = pg => pg > 0 ? 'Pflegegrad ' + pg : 'kein Pflegegrad';
+    box.style.display = 'block';
+    box.innerHTML = '<div class="hinweis-warnung">'
+        + '<b>Bitte prüfen – Gutachten-Zusammenfassung und Modulwerte passen nicht zusammen:</b><br>'
+        + 'Das Gutachten weist <b>' + pkt(a.lautGutachten.total) + '</b> Punkte (' + pgT(a.lautGutachten.pg)
+        + ') aus; das steht oben im Kopffeld. Die eingelesenen Modulwerte ergeben aber <b>'
+        + pkt(a.ausKriterien.total) + '</b> Punkte (' + pgT(a.ausKriterien.pg) + '). Stimmen die '
+        + 'Modulwerte, übernehmen Sie sie – dann folgt das Kopffeld den Kriterien:'
+        + '<br><button class="btn btn-secondary" style="margin-top:8px;padding:6px 14px;font-size:12px" '
+        + 'onclick="gutachtenModulwerteVerwenden()">Modulwerte verwenden (' + pkt(a.ausKriterien.total)
+        + ' / ' + pgT(a.ausKriterien.pg) + ')</button>'
+        + '<p style="font-size:11px;color:var(--text-muted);margin:6px 0 0">Ist es umgekehrt (die '
+        + 'Zusammenfassung stimmt, ein Kreuz wurde falsch gelesen), berichtigen Sie die betroffene '
+        + 'Zeile oben in der Kriterienliste – dann gilt ebenfalls die Kriterienrechnung.</p></div>';
+}
+
+// Verwirft die Gutachten-Zusammenfassung; ab dann gelten die eingelesenen Modulwerte (wie eine
+// Handkorrektur nach Regel 48, nur ohne eine Kriteriumszeile anzufassen).
+function gutachtenModulwerteVerwenden() {
+    if (typeof stateOrig === 'undefined' || !stateOrig || !stateOrig.extracted) return;
+    delete stateOrig.extracted;
+    if (typeof fillTable === 'function') fillTable('orig');
+    if (typeof calculate === 'function') { calculate('orig'); calculate('own'); }
+    if (typeof gutachtenFelderAusRechnung === 'function') gutachtenFelderAusRechnung('orig');
+    if (typeof gutachtenKonfliktZeigen === 'function') gutachtenKonfliktZeigen();
+    if (typeof markiereStellungnahmeVeraltet === 'function') markiereStellungnahmeVeraltet('Gutachtenwerte');
+    if (typeof showToast === 'function') showToast('Modulwerte des Gutachtens übernommen – Kopffeld und Rechnung folgen jetzt den Kriterien.', 'success');
+}
+
 const MODUL_NAMEN = ['Mobilität', 'Kognitive Fähigkeiten', 'Verhaltensweisen',
                      'Selbstversorgung', 'Krankheitsbedingte Anforderungen', 'Alltagsgestaltung'];
 

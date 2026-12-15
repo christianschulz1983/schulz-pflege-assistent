@@ -3,15 +3,17 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Mastercode: v67.07** (Stand 11.12.2026). Geprüfter, freigegebener Referenzstand –
-Git-Tag `v67.07-master` (Vorgänger `v67.06-master`). Selbsttest 2182/2182 grün, alle
-JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Abhängigkeit 4.2.6
-(Treffen von Entscheidungen) ↔ 4.6.1 (Gestaltung des Tagesablaufs) – am Null-Schwellenwert
-gekoppelt; die App erkennt den Widerspruch, schlägt die Anhebung des 0-Kriteriums vor und
-fügt einen gerechneten Stützsatz in die Stellungnahme ein; die KI wird auf die korrekte
-BRi-Bedeutung von 4.2.6 und die Kopplung hingewiesen (Regel 85, alle Vorgänge). End-to-end
-über `buildHoeherstufung` bestätigt. Vorgänger-Stand: Gitter „Kognitiver Befund / Psychische
-Problemlagen" mit Modul 2 + Modul 6 (Regel 84). Davor: GESAMT-Gegenprobe (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
+**Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
+Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
+JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Konflikt-Hinweis unter
+dem Gutachten-Kopffeld (Regel 86). Gemeldet (Herr Kaufmann): Gutachten „kein Pflegegrad /
+10,00", die eingelesenen Kriterien ergaben aber 20 / Pflegegrad 1. Das Kopffeld zeigte 10,
+weil die Gutachten-Zusammenfassung (`stateOrig.extracted`) die Rechnung bestimmt (Regel 48).
+Jetzt zeigt die App beide Zahlen sichtbar unter dem Kopffeld und bietet den Knopf „Modulwerte
+verwenden", der die Zusammenfassung verwirft, sodass die Kriterien gelten. Keine stille
+Automatik (mal ist die Zusammenfassung zu niedrig, mal unterlesen die Kriterien – Regel 83);
+der Berater entscheidet. Vorgänger-Stand: Abhängigkeit 4.2.6 ↔ 4.6.1 (Regel 85). Davor: Gitter
+„Kognitiver Befund / Psychische Problemlagen" (Regel 84), GESAMT-Gegenprobe (Regel 83). Gemeldet (Medicproof, Fall Dopczynski): Gutachten wies Modul 5 = 15 und
 Gesamt 43,75 aus; beim Einlesen fehlten die Besuchszeilen 4.5.13/4.5.14, Modul 5 kam mit 10/
 38,75 – und KEINE Prüfung schlug an, weil die Gegenproben nur die gedruckten EINZELpunkte je
 Modul vergleichen (bei Modul 5 oft nicht erfasst). Die neue Gesamt-Gegenprobe hängt an der
@@ -1597,6 +1599,32 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    leer sonst; 4.6.1≥1 & 4.2.6=0 → 4.2.6 anheben (und umgekehrt); Karte zeigt den Knopf, ist leer
    bei Konsistenz; Übernehmen hebt auf Stufe 1; fremdes Kriterium bekommt keinen Satz.
 
+86. **Konflikt Gutachten-Zusammenfassung vs. Modulwerte – mit Ein-Klick-Lösung**
+   (`gutachtenKonfliktZeigen`, `gutachtenModulwerteVerwenden` in `js/bewertung.js`; Container
+   `#gutachten-konflikt` in `index.html`). Gemeldet mit Bildern (Herr Kaufmann, Widerspruch):
+   Oben stand „Gesamtpunkte (Gutachten) 10,00 / kein Pflegegrad", die eingelesenen Modulwerte
+   (Modul 4 = 7 Einzel → 10, Modul 5 = 2 → 10) ergaben aber **20 / Pflegegrad 1**.
+   - **Ursache (kein Rechenfehler):** Beim Einlesen bleibt die Gutachten-**Zusammenfassung**
+     (`stateOrig.extracted`) gesetzt; `calculateInternal('orig')` nimmt dann nach Regel 48 deren
+     Summe (10) statt der Kriterien (20). Das Kopffeld (`gutachtenFelderAusRechnung`) folgt dem.
+     Die Rechnung selbst ist korrekt – dieselben Kriterien ergeben in der eigenen Spalte (ohne
+     `extracted`) 20. Mit SGB XI Anlage 2 gegengerechnet und per Probe bestätigt.
+   - **Warum keine stille Automatik:** Mal ist die Zusammenfassung ZU NIEDRIG und die Kriterien
+     stimmen (Kaufmann: 20), mal UNTERLESEN die Kriterien und die Zusammenfassung ist richtig
+     (Dopczynski, Regel 83: Kriterien 38,75, Gutachten 43,75). Eine Automatik kann das nicht
+     unterscheiden – der Berater entscheidet.
+   - **Neu, rein additiv (Regel 11):** `vorgutachtenAbweichung()` (bestand) erkennt die Differenz;
+     `gutachtenKonfliktZeigen()` zeigt sie SICHTBAR unter dem Kopffeld (beide Zahlen) mit dem Knopf
+     **„Modulwerte verwenden"**. `gutachtenModulwerteVerwenden()` verwirft `stateOrig.extracted`
+     (wie eine Handkorrektur nach Regel 48, nur ohne eine Kriteriumszeile anzufassen) → Kopffeld
+     und Rechnung folgen den Kriterien (20 / PG 1). Der Hinweis nennt auch den umgekehrten Weg
+     (Zusammenfassung stimmt → Zeile in der Kriterienliste berichtigen). Angehängt an
+     `updateLiveCompRows` (läuft beim Einlesen und bei jeder Gutachten-Änderung); ohne Konflikt
+     ausgeblendet, also keine Falschmeldung bei stimmigen Gutachten.
+   Selbsttest „86": mit Zusammenfassung rechnet die App 10; Konflikt erkannt (10 vs. 20/PG 1);
+   Hinweis sichtbar mit Knopf; nach „Modulwerte verwenden" keine Zusammenfassung mehr, App rechnet
+   20 / PG 1, Kopffeld 20,00; ohne Konflikt Hinweis ausgeblendet.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1661,8 +1689,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2182 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1).
+Der Selbsttest umfasst 2190 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
