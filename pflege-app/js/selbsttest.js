@@ -3250,6 +3250,52 @@ async function selbsttest() {
                 if (typeof fillTable === 'function') { fillTable('orig'); }
                 if (typeof calculate === 'function') { calculate('orig'); calculate('own'); }
             }
+            // ---------- 87. Fallablage aus dem Arbeitstag-Dashboard (js/faelle.js) ----------
+            // Server-Teil: python test_pflege_server.py (Suche, Zusammenführen, Zugriffssperre).
+            if (typeof fallAusAdresse === 'function') {
+                pruefe('Fallablage: HA -> Höherstufung, EA -> Erstantrag, PS -> Widerspruch',
+                    [FALL_ART_MODUS.HA, FALL_ART_MODUS.EA, FALL_ART_MODUS.PS],
+                    ['hoeherstufung', 'erstantrag', 'widerspruch']);
+                pruefe('Fallablage: Kundennummer prüfen',
+                    ['123456', '12', '12a456', '../1', ''].map(fallKdGueltig), [true, false, false, false, false]);
+                pruefe('Fallablage: Fall aus der Adresse', fallAusAdresse('?fall=123456'), '123456');
+                pruefe('Fallablage: ungültige Nummer in der Adresse wird ignoriert',
+                    [fallAusAdresse('?fall=abc'), fallAusAdresse('?fall=1<b>'), fallAusAdresse('')], ['', '', '']);
+                pruefe('Fallablage: nur über den lokalen Server',
+                    [faelleVerfuegbar({ hostname: '127.0.0.1', port: '8765' }),
+                     faelleVerfuegbar({ hostname: 'localhost', port: '8765' }),
+                     faelleVerfuegbar({ hostname: 'christianschulz1983.github.io', port: '' }),
+                     faelleVerfuegbar({ hostname: '127.0.0.1', port: '8799' })], [true, true, false, false]);
+                const fl = faelleListeHtml([
+                    { kd: '123456', art: 'PS', nachname: '<b>Muster</b>', status: 'bereit', angelegt: '2026-12-17T08:00:00' },
+                    { kd: '654321', art: 'HA', nachname: 'Beispiel', status: 'unterlagen_fehlen' },
+                    { kd: '1"><img', art: 'PS', nachname: 'Probe', status: 'bereit' }]);
+                pruefeWahr('Fallablage: Name wird maskiert', fl.indexOf('<b>Muster') === -1 && fl.indexOf('&lt;b&gt;Muster') !== -1);
+                pruefeWahr('Fallablage: ungültige Kundennummer wird nicht gezeigt', fl.indexOf('<img') === -1 && fl.indexOf('Probe') === -1);
+                pruefeWahr('Fallablage: bereit -> „Öffnen"', fl.indexOf("fallOeffnen('123456')") !== -1);
+                pruefeWahr('Fallablage: Unterlagen fehlen -> „Erneut suchen"', fl.indexOf("fallUnterlagenSuchen('654321')") !== -1);
+                pruefeWahr('Fallablage: Datum deutsch', fl.indexOf('angelegt 17.12.2026') !== -1);
+                pruefeWahr('Fallablage: leere Liste erklärt, woher Fälle kommen', faelleListeHtml([]).indexOf('Dashboard') !== -1);
+                // Wechsel zu einem anderen Fall nur mit Bestätigung (ungespeicherte Arbeit)
+                const kdFeld = document.getElementById('stam-kundennummer');
+                const kdAlt = kdFeld ? kdFeld.value : '';
+                if (kdFeld) {
+                    kdFeld.value = '111111';
+                    pruefe('Fallablage: anderer Fall offen -> Bestätigung', fallWechselBraeuchteBestaetigung('222222'), true);
+                    pruefe('Fallablage: derselbe Fall -> keine Bestätigung', fallWechselBraeuchteBestaetigung('111111'), false);
+                    kdFeld.value = kdAlt;
+                }
+                // Speichern nur in den Ordner des geöffneten Falls
+                const aktivAlt = aktiverFallKd;
+                aktiverFallKd = '';
+                pruefe('Fallablage: ohne geöffneten Fall wird nichts gespeichert', await fallAblageSpeichern(true), false);
+                aktiverFallKd = aktivAlt;
+                // Kein zweiter Leseweg, Anschluss an Übernahme und Start
+                pruefeWahr('Fallablage: Öffnen nutzt den normalen Einleseweg', String(fallOeffnen).indexOf("aiReadGutachten(") !== -1);
+                pruefeWahr('Fallablage: Übernahme sichert den Fall', String(applyReviewedImport).indexOf('fallNachImportSpeichern()') !== -1);
+                pruefeWahr('Fallablage: Start öffnet den Fall aus dem Dashboard-Link', String(window.onload).indexOf('faelleStart()') !== -1);
+                pruefeWahr('Fallablage: Speichern prüft die Kundennummer im Feld', String(fallAblageSpeichern).indexOf("stam-kundennummer") !== -1);
+            }
             // ---------- 81. Sichtbare Versionsnummer im Seitenkopf ----------
             // Damit ein Cache-Problem vom echten Fehler zu unterscheiden ist (Regel 81).
             if (typeof document !== 'undefined') {

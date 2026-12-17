@@ -481,4 +481,6 @@ window.onload = function() {
     loadApiKey();
     setzeModus(appModus);
     zeigeStart(false);   // Beim Start muss Verfasser und Vorgang gewählt werden
+    // Fallablage (Regel 87): Liste laden; über den Dashboard-Link direkt den Fall öffnen.
+    if (typeof faelleStart === 'function') faelleStart();
 };

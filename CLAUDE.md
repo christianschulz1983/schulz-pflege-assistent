@@ -3,6 +3,9 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
+**Arbeitsstand: v67.09** (17.12.2026) – Fallablage für das Arbeitstag-Dashboard (Regel 87),
+Selbsttest 2208/2208, Servertest 95/95; noch NICHT als Master freigegeben.
+
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
 Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
 JS-Dateien syntaktisch sauber, lokal und Remote identisch. Zuletzt: Konflikt-Hinweis unter
@@ -41,6 +44,7 @@ pflege-app/
   js/oberflaeche.js   NBA-Ansicht, Diagnosezeilen, init
   js/berechnung.js    Punkte, Pflegegrad
   js/auswertung.js    Sidebar, Auswertung, Fall speichern/laden
+  js/faelle.js        Fallablage: „Meine Fälle" aus dem Arbeitstag-Dashboard (Regel 87)
   js/modus.js         Startauswahl: Verfasser und Vorgangsart
   js/bewertung.js     Einzige Schreibstelle fuer Bewertungen, Protokoll
   js/laenge.js        Laengengrenzen der erzeugten Texte
@@ -78,7 +82,7 @@ werkzeuge/bri_abgleich.py  Prüft bri_texte.js wörtlich gegen Richtlinien/*.pdf
   laien_hinweise.js   Praxishinweise, 58 Kriterien (Hilfsmittel-Regeln, Fallstricke)
   pdf-lib.min.js      pdf-lib 1.17.1 (MIT, pdf-lib.LICENSE.md), aus dem npm-Paket, Prüfsumme geprüft
   pflege_server.py    Lokaler Server: PDF-Text, OCR, liefert die App aus
-  test_pflege_server.py  Selbsttest für den Server, 58 Pruefungen (python test_pflege_server.py)
+  test_pflege_server.py  Selbsttest für den Server, 95 Pruefungen (python test_pflege_server.py)
 ```
 Alle Skripte sind klassische Skripte im gemeinsamen Namensraum – **keine ES-Module**,
 weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
@@ -1625,6 +1629,50 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    Hinweis sichtbar mit Knopf; nach „Modulwerte verwenden" keine Zusammenfassung mehr, App rechnet
    20 / PG 1, Kopffeld 20,00; ohne Konflikt Hinweis ausgeblendet.
 
+87. **Fallablage für das Arbeitstag-Dashboard** (`js/faelle.js`; Abschnitt „Fallablage" in
+   `pflege_server.py`). Vorgabe des Verfassers: Aus der Auftragsmail heraus („Unterschriebener
+   Auftrag im Fall Nachname, Kundennummer" – HA, EA oder Widerspruchsverfahren = PS) legt ein Klick
+   im Dashboard den Fall an; in der App wird er nur noch per Kundennummer geöffnet und geprüft,
+   ohne Vorgangswahl und ohne Datei-Hineinziehen.
+   - **Ablauf:** Das Dashboard öffnet `http://127.0.0.1:8765/neuer-fall?kd=<Nr>&art=HA|EA|PS`
+     (nur Nummer und Art, kein Name in der Adresse). Der Server legt `<Fallordner>/<Nr>/auftrag.json`
+     an, sucht im Download-Ordner `BE_GA_…`/`BEGA_…` (hat Vorrang) bzw. `BE_…` und `GA_…` mit dieser
+     Nummer, fügt getrennte Dateien zu EINER PDF zusammen (**erst Bescheid, dann Gutachten**, wie in
+     „BE_GA"; die Reihenfolge ist noch mit dem Verfasser zu bestätigen) und leitet auf `/?fall=<Nr>`
+     um. Die App öffnet den Fall: Auftragsart setzt den Vorgang (HA → Höherstufung, EA → Erstantrag,
+     PS → Widerspruch, Erwachsenenvorgang), die Kundennummer wird eingetragen, die Nummer aus der
+     Adresszeile entfernt, und die PDF läuft durch `aiReadGutachten` – **denselben** Einleseweg wie
+     ein Upload (KI und Koordinatenleser, Gegenproben, Prüfansicht). Es gibt keinen zweiten Leseweg;
+     Regel 11 bleibt: übernommen wird erst mit „Werte übernehmen". Danach sichert
+     `fallNachImportSpeichern` den Stand als `fall.json` im Fallordner; „Meine Fälle" (Karte oben in
+     Reiter 1) öffnet ihn später wieder über `loadCase`.
+   - **Die Kundennummer ist die Erkennung** – und zwar als ganze Zahl (`(?<!\d)<Nr>(?!\d)`). Die
+     Gegenprobe ohne diese Grenze mischte das Gutachten eines anderen Kunden mit längerer Nummer in
+     den Fall. Nummern nur 4–8 Ziffern (`KD_RE`); das sperrt auch Pfadangaben.
+   - **Patientendaten nur im Fallordner, nie im Repository** (Regel 3): Vorgabe
+     `~/Pflegeassistent-Faelle`, Download-Ordner `~/Downloads`; änderbar über
+     `pflege_einstellungen.json` neben dem Server (per `.gitignore` ausgeschlossen) oder die
+     Umgebungsvariablen `PFLEGE_FAELLE`/`PFLEGE_DOWNLOADS`.
+   - **Falldaten nur an die App selbst.** Der Server sendet sonst `Access-Control-Allow-Origin: *`
+     (für `/extract` unbedenklich). Die Fall-Pfade senden KEINE CORS-Kopfzeilen, prüfen den
+     `Host` (Schutz gegen DNS-Rebinding) und lehnen `Sec-Fetch-Site: cross-site` ab. `/neuer-fall`
+     ist nur als Seitenaufruf erlaubt (`Sec-Fetch-Mode: navigate`) und gibt keine Daten zurück.
+     Die Fallablage erscheint nur, wenn die App über `127.0.0.1:8765` läuft, nicht online.
+   - **Nichts geht still verloren:** Ist ein anderer Fall offen, fragt „Öffnen" nach
+     (`fallWechselBraeuchteBestaetigung`). Gespeichert wird nur, wenn die Kundennummer im Feld zum
+     geöffneten Fall passt – ein anderer Fall landet nie in diesem Ordner.
+   - **Status:** `bereit` (PDF da) · `eingelesen` (fall.json da) · `unterlagen_fehlen` (Knopf
+     „Erneut suchen", `/fall-unterlagen`) · `ohne_gutachten` (Erstantrag – Auftragsbogen wie bisher
+     über „Upload A1 und S1").
+   - **Bewusst NICHT umgesetzt (offen):** Das Auslesen per Gemini im Server, ohne dass die App offen
+     ist. Die Auslese-Anweisung und die Zwei-Quellen-Prüfung (Regel 45) leben im Browser; eine
+     zweite Fassung im Server wäre ein ungeprüfter Parallelweg. Heute liest die App beim Öffnen –
+     über den Dashboard-Link also sofort nach dem Klick.
+   Selbsttest „87" (18 Prüfungen) und Servertest (37 neue: Suche, Zahlengrenze, Zusammenführen und
+   Reihenfolge, Nachname aus dem Dateinamen, Status, Abweisungen, Speichern, Zugriffssperre über
+   HTTP). Gegenproben: Sperre und Zahlengrenze ausgebaut → 7 Serverprüfungen rot; Maskierung und
+   Nummernprüfung ausgebaut → 4 Browserprüfungen rot.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1689,8 +1737,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2190 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung).
+Der Selbsttest umfasst 2208 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle

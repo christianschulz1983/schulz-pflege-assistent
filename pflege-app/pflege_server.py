@@ -22,6 +22,7 @@ import sys
 import os
 import mimetypes
 import urllib.parse
+import time
 
 PORT = 8765
 
@@ -823,7 +824,312 @@ def build_payload(file_bytes, mime):
     }
 
 
+# ---------------------------------------------------------------------------
+# Fallablage (Regel 87): Auftrag aus dem Dashboard -> Unterlagen aus dem
+# Download-Ordner -> ein Ordner je Kundennummer. Patientendaten liegen NUR dort,
+# ausserhalb des Repositorys (Regel 3). Ordner per pflege_einstellungen.json
+# (nicht im Repository) oder Umgebungsvariable einstellbar.
+# ---------------------------------------------------------------------------
+EINSTELLUNGEN_DATEI = os.path.join(BASE_DIR, "pflege_einstellungen.json")
+ART_MODUS = {"HA": "hoeherstufung", "EA": "erstantrag", "PS": "widerspruch"}
+KD_RE = re.compile(r"^\d{4,8}$")
+# BE_GA / BEGA / BE / GA am Anfang, danach ein Trenner. Laengste Form zuerst (Regel 55).
+UNTERLAGE_RE = re.compile(r"^(BE[_\- ]?GA|BE|GA)[_\- ]", re.IGNORECASE)
+
+
+def einstellungen():
+    d = {}
+    try:
+        with open(EINSTELLUNGEN_DATEI, "r", encoding="utf-8") as fh:
+            d = json.load(fh) or {}
+    except Exception:
+        d = {}
+    home = os.path.expanduser("~")
+    return {
+        "download_ordner": os.environ.get("PFLEGE_DOWNLOADS") or d.get("download_ordner")
+                           or os.path.join(home, "Downloads"),
+        "faelle_ordner": os.environ.get("PFLEGE_FAELLE") or d.get("faelle_ordner")
+                         or os.path.join(home, "Pflegeassistent-Faelle"),
+    }
+
+
+def _kd_im_namen(kd, name):
+    return re.search(r"(?<!\d)%s(?!\d)" % re.escape(kd), name) is not None
+
+
+def unterlagen_finden(ordner, kd):
+    """PDFs im Ordner zur Kundennummer, je Art die neueste zuerst."""
+    funde = {"bega": [], "be": [], "ga": []}
+    try:
+        namen = os.listdir(ordner)
+    except OSError:
+        return {k: [] for k in funde}
+    for name in namen:
+        if not name.lower().endswith(".pdf"):
+            continue
+        m = UNTERLAGE_RE.match(name)
+        if not m or not _kd_im_namen(kd, name):
+            continue
+        art = re.sub(r"[_\- ]", "", m.group(1)).upper()
+        voll = os.path.join(ordner, name)
+        try:
+            zeit = os.path.getmtime(voll)
+        except OSError:
+            continue
+        funde[{"BEGA": "bega", "BE": "be", "GA": "ga"}[art]].append((zeit, voll))
+    return {k: [p for _, p in sorted(v, reverse=True)] for k, v in funde.items()}
+
+
+def nachname_aus_datei(kd, pfad):
+    """'BE_GA_01.01.2026_123456_Muster.pdf' -> 'Muster' (Teil hinter der Kundennummer)."""
+    name = os.path.basename(pfad)
+    m = re.search(r"(?<!\d)%s(?!\d)[_\- ]+(.+?)\.pdf$" % re.escape(kd), name, re.IGNORECASE)
+    if not m:
+        return ""
+    return re.sub(r"[_]+", " ", m.group(1)).strip()
+
+
+def unterlagen_zusammenfuehren(funde):
+    """Liefert (pdf_bytes oder None, verwendete Pfade, Hinweis).
+    Reihenfolge bei getrennten Dateien: erst Bescheid, dann Gutachten (wie in 'BE_GA')."""
+    if funde["bega"]:
+        with open(funde["bega"][0], "rb") as fh:
+            return fh.read(), [funde["bega"][0]], ""
+    if not funde["ga"]:
+        if funde["be"]:
+            return None, [funde["be"][0]], "Nur ein Bescheid gefunden, kein Gutachten."
+        return None, [], "Keine BE/GA-Datei mit dieser Kundennummer im Download-Ordner."
+    teile = ([funde["be"][0]] if funde["be"] else []) + [funde["ga"][0]]
+    if len(teile) == 1:
+        with open(teile[0], "rb") as fh:
+            return fh.read(), teile, "Kein Bescheid gefunden, nur das Gutachten."
+    if not HAVE_FITZ:
+        return None, teile, "Zusammenfuehren braucht PyMuPDF ('pip install pymupdf')."
+    ziel = fitz.open()
+    for t in teile:
+        with fitz.open(t) as quelle:
+            ziel.insert_pdf(quelle)
+    daten = ziel.tobytes()
+    ziel.close()
+    return daten, teile, ""
+
+
+def _fall_ordner(kd, anlegen=False):
+    ordner = os.path.join(einstellungen()["faelle_ordner"], kd)
+    if anlegen:
+        os.makedirs(ordner, exist_ok=True)
+    return ordner
+
+
+def _json_schreiben(pfad, obj):
+    tmp = pfad + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, pfad)
+
+
+def _json_lesen(pfad):
+    try:
+        with open(pfad, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def fall_auftrag(kd):
+    return _json_lesen(os.path.join(_fall_ordner(kd), "auftrag.json"))
+
+
+def fall_unterlagen_holen(kd, auftrag):
+    """Sucht die Unterlagen erneut und legt die (zusammengefuehrte) PDF im Fallordner ab."""
+    funde = unterlagen_finden(einstellungen()["download_ordner"], kd)
+    daten, teile, hinweis = unterlagen_zusammenfuehren(funde)
+    if not auftrag.get("nachname"):
+        for pfad in teile:
+            n = nachname_aus_datei(kd, pfad)
+            if n:
+                auftrag["nachname"] = n
+                break
+    auftrag["quellen"] = [os.path.basename(p) for p in teile]
+    auftrag["hinweis"] = hinweis
+    if daten:
+        dateiname = "BE_GA_%s_%s.pdf" % (kd, auftrag.get("nachname") or "Fall")
+        dateiname = re.sub(r'[\\/:*?"<>|]', "", dateiname)
+        ordner = _fall_ordner(kd, anlegen=True)
+        alt = auftrag.get("dokument")
+        if alt and alt != dateiname and os.path.isfile(os.path.join(ordner, alt)):
+            os.remove(os.path.join(ordner, alt))
+        with open(os.path.join(ordner, dateiname), "wb") as fh:
+            fh.write(daten)
+        auftrag["dokument"] = dateiname
+    elif not auftrag.get("dokument"):
+        auftrag["dokument"] = None
+    return auftrag
+
+
+def fall_status(kd, auftrag):
+    if os.path.isfile(os.path.join(_fall_ordner(kd), "fall.json")):
+        return "eingelesen"
+    if auftrag.get("dokument"):
+        return "bereit"
+    if auftrag.get("art") == "EA":
+        return "ohne_gutachten"   # Erstantrag: es gibt kein Vorgutachten
+    return "unterlagen_fehlen"
+
+
+def fall_anlegen(kd, art):
+    """Legt den Fall an (oder aktualisiert ihn) und holt die Unterlagen."""
+    if not KD_RE.match(kd or ""):
+        raise ValueError("Kundennummer muss 4 bis 8 Ziffern haben.")
+    art = (art or "").upper()
+    if art not in ART_MODUS:
+        raise ValueError("Auftragsart muss HA, EA oder PS sein.")
+    ordner = _fall_ordner(kd, anlegen=True)
+    pfad = os.path.join(ordner, "auftrag.json")
+    auftrag = _json_lesen(pfad) or {"kd": kd, "angelegt": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    auftrag["art"] = art
+    auftrag["modus"] = ART_MODUS[art]
+    if not auftrag.get("dokument") or not os.path.isfile(os.path.join(ordner, auftrag["dokument"])):
+        auftrag["dokument"] = None
+        fall_unterlagen_holen(kd, auftrag)
+    auftrag["status"] = fall_status(kd, auftrag)
+    _json_schreiben(pfad, auftrag)
+    return auftrag
+
+
+def faelle_liste():
+    wurzel = einstellungen()["faelle_ordner"]
+    try:
+        namen = sorted(os.listdir(wurzel))
+    except OSError:
+        return []
+    liste = []
+    for kd in namen:
+        if not KD_RE.match(kd):
+            continue
+        a = fall_auftrag(kd)
+        if not a:
+            continue
+        a["status"] = fall_status(kd, a)
+        liste.append(a)
+    liste.sort(key=lambda a: a.get("angelegt", ""), reverse=True)
+    return liste
+
+
+def fall_speichern(kd, daten):
+    if not KD_RE.match(kd or ""):
+        raise ValueError("Kundennummer muss 4 bis 8 Ziffern haben.")
+    if not isinstance(daten, dict) or "stateOrig" not in daten or "stateEigene" not in daten:
+        raise ValueError("Keine gueltige Falldatei.")
+    pfad = os.path.join(_fall_ordner(kd), "auftrag.json")
+    if not os.path.isfile(pfad):
+        raise ValueError("Zu dieser Kundennummer gibt es keinen Fall.")
+    _json_schreiben(os.path.join(_fall_ordner(kd), "fall.json"), daten)
+    auftrag = _json_lesen(pfad) or {}
+    auftrag["gespeichert"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    auftrag["status"] = fall_status(kd, auftrag)
+    _json_schreiben(pfad, auftrag)
+    return auftrag
+
+
+FALL_HOSTS = ("127.0.0.1:%d" % PORT, "localhost:%d" % PORT)
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
+    # --- Fall-Zugriff: nur die App selbst (gleicher Ursprung), nie eine fremde Webseite ---
+    def _fall_erlaubt(self, navigation=False):
+        if (self.headers.get("Host") or "") not in FALL_HOSTS:
+            return False     # schuetzt gegen DNS-Rebinding
+        site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+        if navigation:
+            # Der Link aus dem Dashboard ist eine normale Seitennavigation.
+            return (self.headers.get("Sec-Fetch-Mode") or "navigate").lower() == "navigate"
+        return site in ("", "same-origin", "none")
+
+    def _fall_json(self, obj, status=200):
+        # Bewusst OHNE CORS-Kopfzeilen: fremde Seiten duerfen Falldaten nicht lesen.
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _fall_get(self, path, query):
+        kd = (query.get("kd") or [""])[0].strip()
+        if path == "/neuer-fall":
+            if not self._fall_erlaubt(navigation=True):
+                self._fall_json({"ok": False, "error": "nicht erlaubt"}, 403)
+                return
+            try:
+                fall_anlegen(kd, (query.get("art") or [""])[0])
+            except Exception as e:
+                self._fall_json({"ok": False, "error": str(e)}, 400)
+                return
+            self.send_response(303)
+            self.send_header("Location", "/?fall=" + urllib.parse.quote(kd))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        if not self._fall_erlaubt():
+            self._fall_json({"ok": False, "error": "nicht erlaubt"}, 403)
+            return
+        if path == "/faelle":
+            self._fall_json({"ok": True, "faelle": faelle_liste()})
+            return
+        if not KD_RE.match(kd):
+            self._fall_json({"ok": False, "error": "Kundennummer fehlt"}, 400)
+            return
+        auftrag = fall_auftrag(kd)
+        if not auftrag:
+            self._fall_json({"ok": False, "error": "Fall nicht gefunden"}, 404)
+            return
+        if path == "/fall":
+            auftrag["status"] = fall_status(kd, auftrag)
+            fall = _json_lesen(os.path.join(_fall_ordner(kd), "fall.json"))
+            self._fall_json({"ok": True, "auftrag": auftrag, "fall": fall})
+            return
+        if path == "/fall-dokument":
+            doc = auftrag.get("dokument")
+            voll = os.path.join(_fall_ordner(kd), doc) if doc else ""
+            if not doc or not os.path.isfile(voll):
+                self._fall_json({"ok": False, "error": "Keine Unterlagen im Fall"}, 404)
+                return
+            with open(voll, "rb") as fh:
+                body = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self._fall_json({"ok": False, "error": "unbekannter Pfad"}, 404)
+
+    def _fall_post(self, path, query, raw):
+        if not self._fall_erlaubt():
+            self._fall_json({"ok": False, "error": "nicht erlaubt"}, 403)
+            return
+        kd = (query.get("kd") or [""])[0].strip()
+        try:
+            if path == "/fall-speichern":
+                daten = json.loads(raw.decode("utf-8"))
+                self._fall_json({"ok": True, "auftrag": fall_speichern(kd, daten)})
+            elif path == "/fall-unterlagen":
+                auftrag = fall_auftrag(kd) if KD_RE.match(kd) else None
+                if not auftrag:
+                    self._fall_json({"ok": False, "error": "Fall nicht gefunden"}, 404)
+                    return
+                auftrag = fall_unterlagen_holen(kd, auftrag)
+                auftrag["status"] = fall_status(kd, auftrag)
+                _json_schreiben(os.path.join(_fall_ordner(kd), "auftrag.json"), auftrag)
+                self._fall_json({"ok": True, "auftrag": auftrag})
+            else:
+                self._fall_json({"ok": False, "error": "unbekannter Pfad"}, 404)
+        except Exception as e:
+            self._fall_json({"ok": False, "error": str(e)}, 400)
+
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
@@ -846,9 +1152,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        path, _, qs = self.path.partition("?")
         if path.rstrip("/") == "/ping":
-            self._json({"ok": True, "service": "pflege-server", "fitz": HAVE_FITZ, "ocrAvailable": HAVE_OCR})
+            self._json({"ok": True, "service": "pflege-server", "fitz": HAVE_FITZ, "ocrAvailable": HAVE_OCR,
+                        "faelle": True})
+            return
+        if path.rstrip("/") in ("/neuer-fall", "/faelle", "/fall", "/fall-dokument"):
+            self._fall_get(path.rstrip("/"), urllib.parse.parse_qs(qs))
             return
         self._serve_static(path)
 
@@ -888,6 +1198,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._json({"ok": False, "error": str(e)}, 500)
 
     def do_POST(self):
+        pfad, _, qs = self.path.partition("?")
+        if pfad.rstrip("/") in ("/fall-speichern", "/fall-unterlagen"):
+            try:
+                laenge = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                laenge = 0
+            raw = self.rfile.read(laenge) if laenge > 0 else b""
+            self._fall_post(pfad.rstrip("/"), urllib.parse.parse_qs(qs), raw)
+            return
         if self.path.rstrip("/") != "/extract":
             self._json({"ok": False, "error": "unbekannter Pfad"}, 404)
             return

@@ -21,3 +21,6 @@ _tess_engine/
 # Lokal fuer werkzeuge/bri_abgleich.py; die App nutzt die daraus uebernommenen Texte in
 # pflege-app/bri_texte.js. Die PDF selbst gehoert nicht ins oeffentliche Repository.
 Richtlinien/*.pdf
+
+# Persoenliche Einstellungen des lokalen Servers (Ordner) – nicht ins oeffentliche Repo
+pflege-app/pflege_einstellungen.json

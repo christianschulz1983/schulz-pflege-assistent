@@ -1689,6 +1689,8 @@ function applyReviewedImport() {
     closeReview();
     switchTab(1);
     showToast("Werte geprüft und übernommen.", "success");
+    // Fall aus der Fallablage (Regel 87): den übernommenen Stand sofort in seinem Ordner sichern.
+    if (typeof fallNachImportSpeichern === 'function') fallNachImportSpeichern();
     if (typeof nachImportAblauf === 'function') nachImportAblauf('orig');
 }
 

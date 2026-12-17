@@ -358,6 +358,151 @@ pruefe("'nicht erforderlich' wird als 0 gelesen", ent.get("4.4.13", {}).get("idx
 pruefe("'nicht erforderlich' nennt den Grund", ent.get("4.4.13", {}).get("grund"), "entfaellt")
 pruefe("'nicht erforderlich' gilt als sicher", ent.get("4.4.13", {}).get("sicher"), True)
 
+# ---------------------------------------------------------------------------
+# Regel 87: Fallablage – Unterlagen finden, zusammenfuehren, Fall anlegen,
+# Zugriff nur fuer die App selbst. Nur Fantasienamen (Regel 32).
+# ---------------------------------------------------------------------------
+import json as _json
+import shutil as _shutil
+import tempfile as _tempfile
+import threading as _threading
+import time as _time
+import http.client as _http
+
+_tmp = _tempfile.mkdtemp(prefix="pflege_test_")
+_dl = os.path.join(_tmp, "Downloads")
+_fa = os.path.join(_tmp, "Faelle")
+os.makedirs(_dl)
+os.environ["PFLEGE_DOWNLOADS"] = _dl
+os.environ["PFLEGE_FAELLE"] = _fa
+
+
+def _pdf(pfad, texte):
+    d = fitz.open()
+    for t in texte:
+        d.new_page().insert_text((72, 72), t)
+    d.save(pfad)
+    d.close()
+    _time.sleep(0.02)   # unterschiedliche Aenderungszeiten
+
+
+def _seiten(daten):
+    with fitz.open(stream=daten, filetype="pdf") as d:
+        return [p.get_text().strip() for p in d]
+
+
+try:
+    # Getrennte Dateien: BE und GA zur selben Nummer, dazu Stoerer
+    _pdf(os.path.join(_dl, "BE_17.12.2026_123456_Muster.pdf"), ["Bescheid"])
+    _pdf(os.path.join(_dl, "GA_17.12.2026_123456_Muster.pdf"), ["Gutachten 1", "Gutachten 2"])
+    _pdf(os.path.join(_dl, "GA_17.12.2026_1234567_Probe.pdf"), ["fremd"])     # laengere Nummer
+    _pdf(os.path.join(_dl, "V1_123456_Muster.pdf"), ["Vollmacht"])           # kein BE/GA
+    _pdf(os.path.join(_dl, "Bericht_123456_Muster.pdf"), ["Arztbrief"])      # kein BE/GA
+    f = srv.unterlagen_finden(_dl, "123456")
+    pruefe("Fall: BE gefunden", len(f["be"]), 1)
+    pruefe("Fall: GA gefunden (laengere Nummer nicht)", len(f["ga"]), 1)
+    pruefe("Fall: V1/Bericht ignoriert", len(f["bega"]), 0)
+    daten, teile, hinweis = srv.unterlagen_zusammenfuehren(f)
+    pruefe("Fall: BE+GA zusammengefuehrt, Bescheid zuerst", _seiten(daten),
+           ["Bescheid", "Gutachten 1", "Gutachten 2"])
+    pruefe("Fall: kein Hinweis bei BE+GA", hinweis, "")
+    pruefe("Fall: Nachname aus Dateiname", srv.nachname_aus_datei("123456", teile[0]), "Muster")
+
+    # Kombinierte Datei hat Vorrang; Schreibweise BEGA ohne Trenner
+    _pdf(os.path.join(_dl, "BEGA_123456_Muster.pdf"), ["Bescheid+Gutachten"])
+    f = srv.unterlagen_finden(_dl, "123456")
+    pruefe("Fall: BEGA erkannt", len(f["bega"]), 1)
+    daten, teile, _h = srv.unterlagen_zusammenfuehren(f)
+    pruefe("Fall: kombinierte Datei wird genommen", _seiten(daten), ["Bescheid+Gutachten"])
+    _pdf(os.path.join(_dl, "BE_GA_18.12.2026_654321_Beispiel.pdf"), ["kombiniert"])
+    pruefe("Fall: BE_GA erkannt", len(srv.unterlagen_finden(_dl, "654321")["bega"]), 1)
+
+    # Nur Bescheid -> kein Dokument
+    _pdf(os.path.join(_dl, "BE_111111_Probe.pdf"), ["nur Bescheid"])
+    daten, teile, hinweis = srv.unterlagen_zusammenfuehren(srv.unterlagen_finden(_dl, "111111"))
+    pruefe("Fall: nur Bescheid -> kein Dokument", daten, None)
+    pruefe("Fall: nur Bescheid -> Hinweis", "kein Gutachten" in hinweis, True)
+
+    # Fall anlegen
+    a = srv.fall_anlegen("123456", "ps")
+    pruefe("Fall: Auftragsart PS -> Widerspruch", a["modus"], "widerspruch")
+    pruefe("Fall: Status bereit", a["status"], "bereit")
+    pruefe("Fall: Nachname uebernommen", a["nachname"], "Muster")
+    pruefe("Fall: Dokument im Fallordner", os.path.isfile(os.path.join(_fa, "123456", a["dokument"])), True)
+    pruefe("Fall: EA ohne Gutachten", srv.fall_anlegen("222222", "EA")["status"], "ohne_gutachten")
+    pruefe("Fall: HA ohne Unterlagen", srv.fall_anlegen("333333", "HA")["status"], "unterlagen_fehlen")
+    for kd, art, name in (("12", "PS", "kurze Nummer"), ("12a456", "PS", "Buchstabe"),
+                          ("123456", "XY", "falsche Art"), ("../123", "PS", "Pfad")):
+        try:
+            srv.fall_anlegen(kd, art)
+            pruefe("Fall: abgewiesen (%s)" % name, "angenommen", "abgewiesen")
+        except ValueError:
+            pruefe("Fall: abgewiesen (%s)" % name, "abgewiesen", "abgewiesen")
+    # Unterlagen kommen spaeter: erneut suchen
+    _pdf(os.path.join(_dl, "GA_333333_Probe.pdf"), ["spaet"])
+    a = srv.fall_unterlagen_holen("333333", srv.fall_auftrag("333333"))
+    pruefe("Fall: spaeter gefunden", srv.fall_status("333333", a), "bereit")
+    # Speichern
+    try:
+        srv.fall_speichern("123456", {"kein": "fall"})
+        pruefe("Fall: ungueltige Falldatei abgewiesen", "angenommen", "abgewiesen")
+    except ValueError:
+        pruefe("Fall: ungueltige Falldatei abgewiesen", "abgewiesen", "abgewiesen")
+    srv.fall_speichern("123456", {"stateOrig": {}, "stateEigene": {}})
+    pruefe("Fall: Status nach Speichern", srv.fall_status("123456", srv.fall_auftrag("123456")), "eingelesen")
+    liste = srv.faelle_liste()
+    pruefe("Fall: Liste enthaelt alle Faelle", sorted(x["kd"] for x in liste),
+           ["123456", "222222", "333333"])
+
+    # HTTP: Zugriff nur fuer die App selbst
+    class _S(srv.socketserver.ThreadingMixIn, srv.socketserver.TCPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+    _httpd = _S(("127.0.0.1", 0), srv.Handler)
+    _port = _httpd.server_address[1]
+    srv.FALL_HOSTS = ("127.0.0.1:%d" % _port,)
+    _threading.Thread(target=_httpd.serve_forever, daemon=True).start()
+
+    def _req(methode, pfad, kopf=None, body=None):
+        c = _http.HTTPConnection("127.0.0.1", _port, timeout=10)
+        h = {"Host": "127.0.0.1:%d" % _port}
+        h.update(kopf or {})
+        c.request(methode, pfad, body=body, headers=h)
+        r = c.getresponse()
+        daten = r.read()
+        c.close()
+        return r, daten
+
+    r, d = _req("GET", "/faelle", {"Sec-Fetch-Site": "same-origin"})
+    pruefe("HTTP: Liste fuer die App", (r.status, _json.loads(d)["ok"]), (200, True))
+    pruefe("HTTP: Liste ohne CORS-Freigabe", r.getheader("Access-Control-Allow-Origin"), None)
+    r, d = _req("GET", "/faelle", {"Sec-Fetch-Site": "cross-site"})
+    pruefe("HTTP: fremde Seite darf Liste nicht lesen", r.status, 403)
+    r, d = _req("GET", "/faelle", {"Host": "boese.example:%d" % _port})
+    pruefe("HTTP: fremder Host abgewiesen (Rebinding)", r.status, 403)
+    r, d = _req("GET", "/fall-dokument?kd=123456", {"Sec-Fetch-Site": "same-origin"})
+    pruefe("HTTP: Dokument als PDF", (r.status, r.getheader("Content-Type")), (200, "application/pdf"))
+    r, d = _req("GET", "/fall-dokument?kd=123456", {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors"})
+    pruefe("HTTP: fremde Seite darf Dokument nicht lesen", r.status, 403)
+    r, d = _req("GET", "/neuer-fall?kd=444444&art=HA", {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})
+    pruefe("HTTP: Link aus dem Dashboard leitet zur App", (r.status, r.getheader("Location")), (303, "/?fall=444444"))
+    r, d = _req("GET", "/neuer-fall?kd=555555&art=HA", {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors"})
+    pruefe("HTTP: neuer Fall nur per Seitenaufruf", r.status, 403)
+    r, d = _req("GET", "/neuer-fall?kd=12&art=HA", {"Sec-Fetch-Mode": "navigate"})
+    pruefe("HTTP: ungueltige Nummer abgewiesen", r.status, 400)
+    r, d = _req("POST", "/fall-speichern?kd=444444", {"Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"},
+                _json.dumps({"stateOrig": {}, "stateEigene": {}}).encode())
+    pruefe("HTTP: Fall speichern", (r.status, _json.loads(d)["auftrag"]["status"]), (200, "eingelesen"))
+    r, d = _req("POST", "/fall-speichern?kd=444444", {"Sec-Fetch-Site": "cross-site"}, b"{}")
+    pruefe("HTTP: fremde Seite darf nicht speichern", r.status, 403)
+    r, d = _req("GET", "/fall?kd=444444", {"Sec-Fetch-Site": "same-origin"})
+    j = _json.loads(d)
+    pruefe("HTTP: Fall mit Auftrag und Falldaten", (j["auftrag"]["modus"], j["fall"] is not None), ("hoeherstufung", True))
+    _httpd.shutdown()
+    _httpd.server_close()
+finally:
+    _shutil.rmtree(_tmp, ignore_errors=True)
+
 if fehler:
     print("FEHLGESCHLAGEN:")
     for f_ in fehler:
