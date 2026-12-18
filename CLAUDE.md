@@ -3,8 +3,9 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.09** (17.12.2026) – Fallablage für das Arbeitstag-Dashboard (Regel 87),
-Selbsttest 2208/2208, Servertest 95/95; noch NICHT als Master freigegeben.
+**Arbeitsstand: v67.10** (18.12.2026) – Fallablage erkennt die Salesforce-Dateinamen
+(„Bescheid_GA_…“, „Bescheid_…“, Regel 87), Selbsttest 2208/2208, Servertest 113/113;
+noch NICHT als Master freigegeben.
 
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
 Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
@@ -82,7 +83,7 @@ werkzeuge/bri_abgleich.py  Prüft bri_texte.js wörtlich gegen Richtlinien/*.pdf
   laien_hinweise.js   Praxishinweise, 58 Kriterien (Hilfsmittel-Regeln, Fallstricke)
   pdf-lib.min.js      pdf-lib 1.17.1 (MIT, pdf-lib.LICENSE.md), aus dem npm-Paket, Prüfsumme geprüft
   pflege_server.py    Lokaler Server: PDF-Text, OCR, liefert die App aus
-  test_pflege_server.py  Selbsttest für den Server, 95 Pruefungen (python test_pflege_server.py)
+  test_pflege_server.py  Selbsttest für den Server, 113 Pruefungen (python test_pflege_server.py)
 ```
 Alle Skripte sind klassische Skripte im gemeinsamen Namensraum – **keine ES-Module**,
 weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
@@ -1661,6 +1662,16 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    - **Nichts geht still verloren:** Ist ein anderer Fall offen, fragt „Öffnen" nach
      (`fallWechselBraeuchteBestaetigung`). Gespeichert wird nur, wenn die Kundennummer im Feld zum
      geöffneten Fall passt – ein anderer Fall landet nie in diesem Ordner.
+   - **Dateinamen (v67.10, `unterlage_art`):** In Salesforce heißen die Dateien meist
+     „Bescheid_GA_<Datum>_<Nr>_<Name>“, daneben „BE_GA_“, „Bescheid_“, „BE_“,
+     „Bescheid_<Datum>_GA_“, „Bescheid_Ga_“, „GA_“, „GA-“. Die erste Fassung kannte nur die
+     „BE“-Formen und hätte im Download-Ordner des Verfassers 425 statt 939 Unterlagen
+     gefunden – die häufigste Schreibweise „Bescheid_GA_“ fehlte ganz. „Bescheid“ steht im
+     Muster vor „BE“ (längste Form zuerst, Regel 55). Nach dem Kopf muss ein Datum, eine
+     Nummer oder „GA“ folgen („BE Arbeitslosengeld_…“ ist kein Pflegebescheid). Ein „GA“
+     zwischen Kopf und Kundennummer macht die Datei zur kombinierten; hinter der Nummer
+     (im Namen) zählt es nicht. „Anhörungsschreiben_GA_…“ wird bewusst NICHT genommen –
+     das ist das Zweitgutachten. Gegenprobe: ohne „Bescheid“ im Muster 7 Prüfungen rot.
    - **Status:** `bereit` (PDF da) · `eingelesen` (fall.json da) · `unterlagen_fehlen` (Knopf
      „Erneut suchen", `/fall-unterlagen`) · `ohne_gutachten` (Erstantrag – Auftragsbogen wie bisher
      über „Upload A1 und S1").

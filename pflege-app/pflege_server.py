@@ -833,8 +833,34 @@ def build_payload(file_bytes, mime):
 EINSTELLUNGEN_DATEI = os.path.join(BASE_DIR, "pflege_einstellungen.json")
 ART_MODUS = {"HA": "hoeherstufung", "EA": "erstantrag", "PS": "widerspruch"}
 KD_RE = re.compile(r"^\d{4,8}$")
-# BE_GA / BEGA / BE / GA am Anfang, danach ein Trenner. Laengste Form zuerst (Regel 55).
-UNTERLAGE_RE = re.compile(r"^(BE[_\- ]?GA|BE|GA)[_\- ]", re.IGNORECASE)
+# Schreibweisen aus Salesforce und dem Download-Ordner des Verfassers (gezaehlt,
+# 18.12.2026): "Bescheid_GA_<Datum>_<Nr>" (haeufigste), "BE_GA_", "Bescheid_",
+# "BE_", "Bescheid_<Datum>_GA_", "BE_<Datum>_GA_<Datum>_", "Bescheid_Ga_", "BEGA_",
+# "GA_", "GA-". Kopf am Anfang, laengste Form zuerst (Regel 55): "Bescheid" vor
+# "BE", sonst bleibt "Bescheid_GA" als "BE" haengen. Nach dem Kopf muss ein Datum,
+# eine Nummer oder GA folgen - "BE Arbeitslosengeld_..." ist kein Pflegebescheid.
+# "Anhoerungsschreiben_GA_..." beginnt nicht mit dem Kopf und bleibt aussen vor:
+# das ist das Zweitgutachten, nicht das Gutachten, gegen das sich der Fall richtet.
+UNTERLAGE_RE = re.compile(
+    r"^(?:(?P<bega>BE[_\- ]?GA|BEGA)|(?P<be>Bescheid|BE)|(?P<ga>Gutachten|GA))[_\- ]+(?=\d|GA\b|GA[_\- ]|Gutachten)",
+    re.IGNORECASE)
+# GA als eigenes Wort zwischen Kopf und Kundennummer: "Bescheid_10.11.2026_GA_..."
+GA_IM_REST_RE = re.compile(r"(?:^|[_\- ])(GA|Gutachten)(?:[_\- ]|$)", re.IGNORECASE)
+
+
+def unterlage_art(name, kd):
+    """'bega', 'be', 'ga' oder None fuer einen Dateinamen zur Kundennummer."""
+    m = UNTERLAGE_RE.match(name)
+    if not m:
+        return None
+    if m.group("bega"):
+        return "bega"
+    if m.group("ga"):
+        return "ga"
+    rest = name[m.end():]
+    k = re.search(r"(?<!\d)%s(?!\d)" % re.escape(kd), rest)
+    vor_kd = rest[:k.start()] if k else rest
+    return "bega" if GA_IM_REST_RE.search("_" + vor_kd) else "be"
 
 
 def einstellungen():
@@ -867,16 +893,17 @@ def unterlagen_finden(ordner, kd):
     for name in namen:
         if not name.lower().endswith(".pdf"):
             continue
-        m = UNTERLAGE_RE.match(name)
-        if not m or not _kd_im_namen(kd, name):
+        if not _kd_im_namen(kd, name):
             continue
-        art = re.sub(r"[_\- ]", "", m.group(1)).upper()
+        art = unterlage_art(name, kd)
+        if not art:
+            continue
         voll = os.path.join(ordner, name)
         try:
             zeit = os.path.getmtime(voll)
         except OSError:
             continue
-        funde[{"BEGA": "bega", "BE": "be", "GA": "ga"}[art]].append((zeit, voll))
+        funde[art].append((zeit, voll))
     return {k: [p for _, p in sorted(v, reverse=True)] for k, v in funde.items()}
 
 

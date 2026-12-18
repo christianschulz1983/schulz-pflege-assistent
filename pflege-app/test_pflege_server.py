@@ -417,6 +417,35 @@ try:
     _pdf(os.path.join(_dl, "BE_GA_18.12.2026_654321_Beispiel.pdf"), ["kombiniert"])
     pruefe("Fall: BE_GA erkannt", len(srv.unterlagen_finden(_dl, "654321")["bega"]), 1)
 
+    # Schreibweisen aus Salesforce (Regel 87, v67.10) - Fantasienamen
+    for name, soll in [
+        ("Bescheid_GA_24.11.2026_123456_Muster.pdf", "bega"),
+        ("Bescheid_Ga_04.11.2026_123456_Muster.pdf", "bega"),
+        ("Bescheid_10.11.2026_GA_123456_Muster.pdf", "bega"),
+        ("BE_01.04.2025_GA_20.02.2025_123456_Muster.pdf", "bega"),
+        ("BE_GA_123456_Muster.pdf", "bega"),
+        ("Bescheid_04.11.2026_123456_Muster.pdf", "be"),
+        ("BE_17.12.2026_123456_Muster.pdf", "be"),
+        ("GA-06.08.2026_123456_Muster.pdf", "ga"),
+        ("GA_17.12.2026_123456_Muster.pdf", "ga"),
+        ("Gutachten_17.12.2026_123456_Muster.pdf", "ga"),
+        ("Anhörungsschreiben_GA_17.12.2026_123456_Muster.pdf", None),
+        ("Ablehnungsbescheid_17.12.2026_123456_Muster.pdf", None),
+        ("BE Arbeitslosengeld_123456_Muster.pdf", None),
+        ("Befunde_123456_Muster.pdf", None),
+        ("Bescheidung_123456_Muster.pdf", None),
+    ]:
+        pruefe("Fall: Art von " + name, srv.unterlage_art(name, "123456"), soll)
+    # GA hinter der Kundennummer (im Namen) macht keinen kombinierten Bescheid
+    pruefe("Fall: GA im Nachnamen zaehlt nicht", srv.unterlage_art("Bescheid_01.01.2026_123456_GA Probe.pdf", "123456"), "be")
+    _dl2 = os.path.join(_tmp, "dl2"); os.makedirs(_dl2)
+    _pdf(os.path.join(_dl2, "Bescheid_04.11.2026_222222_Probe.pdf"), ["nur Bescheid"])
+    _pdf(os.path.join(_dl2, "Bescheid_Ga_04.11.2026_222222_Probe.pdf"), ["Bescheid+Gutachten"])
+    f = srv.unterlagen_finden(_dl2, "222222")
+    pruefe("Fall: Salesforce-Paar erkannt (BEGA)", len(f["bega"]), 1)
+    daten, teile, _h = srv.unterlagen_zusammenfuehren(f)
+    pruefe("Fall: Bescheid_Ga wird genommen", _seiten(daten), ["Bescheid+Gutachten"])
+
     # Nur Bescheid -> kein Dokument
     _pdf(os.path.join(_dl, "BE_111111_Probe.pdf"), ["nur Bescheid"])
     daten, teile, hinweis = srv.unterlagen_zusammenfuehren(srv.unterlagen_finden(_dl, "111111"))
