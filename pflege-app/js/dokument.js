@@ -363,6 +363,18 @@ function unbelegteZitate(nr, text) {
 // Beim erneuten Generieren: nur die datengetriebenen Teile (Kopfdaten, Vergleichstabelle,
 // abweichende Kriterien, Name/Daten/Kennzahlen im Fließtext) aktualisieren – der vom Nutzer
 // geschriebene bzw. bearbeitete Text bleibt vollständig erhalten.
+// Die Überschrift „Bewertung der Module" vor der Vergleichstabelle (#stmt-cmp-body).
+// Grenze für das Einfügen des beschreibenden Tabellenblocks (#stmt-befund) in älteren
+// Antragsdokumenten, die den Container noch nicht kennen.
+function antragModulUeberschrift(root) {
+    const body = root.querySelector('#stmt-cmp-body');
+    const tab = body ? body.closest('table') : null;
+    if (!tab) return null;
+    let p = tab.previousElementSibling;
+    while (p && !/^H2$/i.test(p.tagName)) p = p.previousElementSibling;
+    return p;
+}
+
 function mergeStellungnahme(existingHtml, freshHtml) {
     const parse = h => { const d = document.createElement('div'); d.innerHTML = h; return d; };
     const cur = parse(existingHtml);
@@ -442,6 +454,30 @@ function mergeStellungnahme(existingHtml, freshHtml) {
             if (anker) anker.insertAdjacentHTML('afterend', ((h && /^H3$/i.test(h.tagName)) ? h.outerHTML : '') + f.outerHTML);
         }
     });
+    /* BESCHREIBENDER TABELLENBLOCK DES ANTRAGS (#stmt-befund): Hilfsmittel, Körperlicher
+       Befund, Kognitionsgitter, Problemlagen und Versorgungstabellen. Rein gerechnet
+       (Regel 11), nie von Hand bearbeitet – wird beim Zusammenführen vollständig aus dem
+       frischen Dokument übernommen. Vorher übertrug der Merge nur benannte Felder, sodass
+       der ganze Block beim erneuten Erzeugen fehlte (gemeldet: Kognitionsgitter fehlte im
+       Höherstufungsantrag, obwohl eingeschätzt). */
+    const fBef = fresh.querySelector('#stmt-befund'), cBef = cur.querySelector('#stmt-befund');
+    if (fBef && cBef) {
+        cBef.outerHTML = fBef.outerHTML;
+    } else if (fBef && !cBef) {
+        // Älteres Antragsdokument ohne Container: den alten, unverpackten Block zwischen
+        // „Aktuelle Situation"/Chronik und der Modultabelle entfernen (nur bei gleicher
+        // Antragsart, wo er steht) und den frischen Block einsetzen.
+        const modulH2 = antragModulUeberschrift(cur);
+        if (modulH2) {
+            if (!artGewechselt) {
+                const start = cur.querySelector('#stmt-chronik') || cur.querySelector('#stmt-notes');
+                if (start) { let n = start.nextElementSibling; while (n && n !== modulH2) { const nx = n.nextElementSibling; n.remove(); n = nx; } }
+            }
+            modulH2.insertAdjacentHTML('beforebegin', fBef.outerHTML);
+        }
+    } else if (!fBef && cBef) {
+        cBef.remove();
+    }
     const fB = fresh.querySelector('#stmt-belege'), cB = cur.querySelector('#stmt-belege');
     if (fB && cB) cB.outerHTML = fB.outerHTML;
     else if (cB && !fB) cB.remove();

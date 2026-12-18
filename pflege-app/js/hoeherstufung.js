@@ -455,6 +455,15 @@ function buildHoeherstufung(notesOverride, begruendungen, allgemeinText, anamnes
     <div id="stmt-notes" data-sig="${esc(allgemeinSignature(notes, diffs))}" data-ai="${kiAllgemein ? '1' : '0'}" data-gekuerzt="${ersatzAllgemein ? ersatzAllgemein.ausgelassen : 0}">${notesBlock}</div>
     ${(istHoeher && typeof chronikAbschnittHtml === 'function') ? chronikAbschnittHtml() : ''}
 
+    ${/* BESCHREIBENDER TABELLENBLOCK in EINEM Container mit stabiler Kennung. Alles
+          darin ist rein gerechnet/beschreibend (Regel 11) und wird nie von Hand
+          bearbeitet – Hilfsmittel, Körperlicher Befund, das Kognitionsgitter, die
+          Problemlagen und die Versorgungstabellen. Beim erneuten „Stellungnahme
+          erstellen" übernimmt mergeStellungnahme diesen Block vollständig aus dem
+          frischen Dokument. Ohne die Kennung übertrug der Merge nur benannte Felder und
+          ließ den ganzen Block weg – gemeldet: das Kognitionsgitter fehlte im erzeugten
+          Höherstufungsantrag, obwohl es eingeschätzt war. */''}
+    <div id="stmt-befund">
     ${/* Einfache Aufzählung: welche Hilfsmittel liegen vor, werden sie genutzt, und was
           tut die Pflegeperson damit. Die Häufigkeit steht dort, wo sie hingehört – in der
           Begründung zum Kriterium 4.5.7. */''}
@@ -479,6 +488,7 @@ function buildHoeherstufung(notesOverride, begruendungen, allgemeinText, anamnes
 
     ${tabellenBlock('Behandlungspflege', ['Maßnahme', 'Tätigkeitsbeschreibung', 'Häufigkeit', 'Durchführung'],
         (erfassung.behandlungspflege || []).filter(z => (z.art || '').trim()).map(z => [z.art, z.beschreibung || '', haeufigkeitText(z), z.durchfuehrung || '']))}
+    </div>
 
     <h2>${istHoeher ? 'Bewertung der Module: Vorgutachten und heutige Einschätzung' : 'Bewertung der Module'}</h2>
     ${einleitung}

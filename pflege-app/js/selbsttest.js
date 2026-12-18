@@ -3296,6 +3296,59 @@ async function selbsttest() {
                 pruefeWahr('Fallablage: Start öffnet den Fall aus dem Dashboard-Link', String(window.onload).indexOf('faelleStart()') !== -1);
                 pruefeWahr('Fallablage: Speichern prüft die Kundennummer im Feld', String(fallAblageSpeichern).indexOf("stam-kundennummer") !== -1);
             }
+            // ---------- 88. Befundblock überlebt das Zusammenführen (#stmt-befund) ----------
+            /* Gemeldet: Beim erneuten „Stellungnahme erstellen" fehlte im Höherstufungsantrag
+               das Kognitionsgitter (und der übrige beschreibende Tabellenblock). Ursache:
+               mergeStellungnahme übertrug nur benannte Felder; der Befundblock hatte keine
+               Kennung. Jetzt in #stmt-befund gekapselt und beim Merge vollständig übernommen. */
+            if (typeof buildHoeherstufung === 'function' && typeof mergeStellungnahme === 'function') {
+                const modus88 = appModus;
+                const id426 = krit('4.2.6').id, id461 = krit('4.6.1').id;
+                const alt426 = stateEigene.values[id426], alt461 = stateEigene.values[id461];
+                setzeModus('hoeherstufung');
+                setzeBewertung('own', id426, 1, 'berater');   // größtenteils -> Spalte 1
+                setzeBewertung('own', id461, 3, 'berater');
+                const gitterKreuz = (html, titelTeil) => {
+                    const d = document.createElement('div'); d.innerHTML = html;
+                    let g = null;
+                    for (const t of d.querySelectorAll('table')) {
+                        const h = t.previousElementSibling;
+                        if (h && /Kognitiver Befund/.test(h.textContent)) { g = t; break; }
+                    }
+                    if (!g) return 'KEIN GITTER';
+                    const tr = [...g.querySelectorAll('tbody tr')].find(r => r.cells[0].textContent.includes(titelTeil));
+                    if (!tr) return 'KEINE ZEILE';
+                    return [...tr.cells].slice(1).findIndex(c => c.textContent.trim() === 'X');
+                };
+                const zaehlH2 = (html, teil) => { const d = document.createElement('div'); d.innerHTML = html;
+                    return [...d.querySelectorAll('h2')].filter(h => h.textContent.includes(teil)).length; };
+
+                const fresh88a = buildHoeherstufung('Notizen.', {}, '', '');
+                pruefeWahr('Befundblock: frisches Dokument hat #stmt-befund', /id="stmt-befund"/.test(fresh88a));
+                pruefe('Befundblock: Gitter-Kreuz 4.2.6 bei Stufe 1 in Spalte 1', gitterKreuz(fresh88a, 'Treffen von Entscheidungen'), 1);
+
+                // Normaler Merge: Einschätzung ändern, Gitter muss folgen
+                setzeBewertung('own', id426, 2, 'berater');   // -> Spalte 2
+                const fresh88b = buildHoeherstufung('Notizen.', {}, '', '');
+                const mergedA = mergeStellungnahme(fresh88a, fresh88b);
+                pruefeWahr('Befundblock: nach Merge weiterhin #stmt-befund', /id="stmt-befund"/.test(mergedA));
+                pruefe('Befundblock: Merge aktualisiert das Gitter (Spalte 2)', gitterKreuz(mergedA, 'Treffen von Entscheidungen'), 2);
+
+                // Altfall: vorhandenes Dokument OHNE Container (Kognitionsgitter fehlte)
+                const alt88 = fresh88a.replace('<div id="stmt-befund">', '<div data-alt="1">');
+                pruefeWahr('Befundblock: Altfall hat keinen Container', !/id="stmt-befund"/.test(alt88));
+                const mergedB = mergeStellungnahme(alt88, fresh88b);
+                pruefeWahr('Befundblock: Merge setzt den Container im Altfall ein', /id="stmt-befund"/.test(mergedB));
+                pruefe('Befundblock: Altfall-Gitter trägt die Einschätzung (Spalte 2)', gitterKreuz(mergedB, 'Treffen von Entscheidungen'), 2);
+                pruefe('Befundblock: kein doppeltes Kognitionsgitter', zaehlH2(mergedB, 'Kognitiver Befund'), 1);
+                pruefe('Befundblock: kein doppelter Körperlicher Befund', zaehlH2(mergedB, 'Körperlicher Befund'), 1);
+                pruefeWahr('Befundblock: Merge ist auf #stmt-befund verankert', String(mergeStellungnahme).indexOf('stmt-befund') !== -1);
+
+                // Stand wiederherstellen
+                if (typeof alt426 === 'number') setzeBewertung('own', id426, alt426, 'berater'); else { delete stateEigene.values[id426]; }
+                if (typeof alt461 === 'number') setzeBewertung('own', id461, alt461, 'berater'); else { delete stateEigene.values[id461]; }
+                if (modus88 && modus88 !== 'hoeherstufung') setzeModus(modus88);
+            }
             // ---------- 81. Sichtbare Versionsnummer im Seitenkopf ----------
             // Damit ein Cache-Problem vom echten Fehler zu unterscheiden ist (Regel 81).
             if (typeof document !== 'undefined') {

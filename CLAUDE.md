@@ -3,9 +3,10 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.10** (18.12.2026) – Fallablage erkennt die Salesforce-Dateinamen
-(„Bescheid_GA_…“, „Bescheid_…“, Regel 87), Selbsttest 2208/2208, Servertest 113/113;
-noch NICHT als Master freigegeben.
+**Arbeitsstand: v67.11** (18.12.2026) – Befundblock (Körperlicher Befund, Kognitionsgitter,
+Problemlagen, Versorgungstabellen) in `#stmt-befund` gekapselt und beim erneuten Erzeugen
+vollständig aus dem frischen Dokument übernommen (Regel 88); zuvor ließ `mergeStellungnahme`
+ihn weg. Selbsttest 2218/2218, Servertest 113/113; noch NICHT als Master freigegeben.
 
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
 Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
@@ -1684,6 +1685,42 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    HTTP). Gegenproben: Sperre und Zahlengrenze ausgebaut → 7 Serverprüfungen rot; Maskierung und
    Nummernprüfung ausgebaut → 4 Browserprüfungen rot.
 
+88. **Der beschreibende Tabellenblock des Antrags überlebt das Zusammenführen**
+   (`#stmt-befund` in `js/hoeherstufung.js`, `mergeStellungnahme`/`antragModulUeberschrift`
+   in `js/dokument.js`). Gemeldet: Beim erneuten „Stellungnahme erstellen" wurde im
+   Höherstufungsantrag das **Kognitionsgitter** (Regel 82/84) nicht mit eingefügt, „so wie
+   bei Mobilität und so" – obwohl die Kognition eingeschätzt war.
+   - **Ursache (kein Rechen-/Gitterfehler):** `buildHoeherstufung` enthält das Gitter korrekt
+     (end-to-end geprüft). Beim ERSTEN Erzeugen (kein Vordokument) wird `fresh` angezeigt – da
+     ist es da. Beim ERNEUTEN Erzeugen läuft `mergeStellungnahme(existing, fresh)`: Die
+     Funktion patcht nur **benannte** Felder/Abschnitte im vorhandenen Dokument
+     (`stmt-data`, `stmt-cmp-body`, `stmt-crit`, `stmt-verfahren`, `stmt-chronik`,
+     `stmt-belege`, `stmt-anlagen`, `stmt-notes`, `stmt-anamnese`, `stmt-fazit`). Der ganze
+     beschreibende Tabellenblock – **Hilfsmittel, Körperlicher Befund, Kognitionsgitter,
+     Problemlagen, Arzt-/Therapiebesuche, Medikation, Behandlungspflege** – hatte **keine
+     Kennung** und stand in keiner Liste. Er wurde deshalb nie aus `fresh` übernommen: fehlte
+     er im Vordokument (z. B. weil es vor Regel 82/84 erzeugt wurde), blieb er für immer weg;
+     war er da, blieb er auf altem Stand.
+   - **Neu:** Der Block ist in `<div id="stmt-befund">` gekapselt (rein gerechnet/beschreibend,
+     Regel 11, nie von Hand bearbeitet). `mergeStellungnahme` übernimmt ihn vollständig aus
+     `fresh`: beide vorhanden → `outerHTML` ersetzen; nur `fresh` → im **Altfall** den alten,
+     unverpackten Block zwischen „Aktuelle Situation"/Chronik und der Modultabelle entfernen
+     (`antragModulUeberschrift` findet die Grenze über `#stmt-cmp-body`) und den frischen Block
+     davor einsetzen – **ohne Duplikat**; nur `cur` (Vorgangswechsel zu Widerspruch/Anhörung)
+     → entfernen. Bei `artGewechselt` wird im Altfall nichts entfernt (fremde Vorlage hat den
+     Block nicht), nur eingesetzt.
+   - **Nur der Antrag** (Erst-/Höherstufung) hat `#stmt-befund`; Widerspruch und Anhörung haben
+     keinen und bleiben unberührt. Rein additiv, keine Bewertung (Regel 11).
+   - **Noch offen (gleiche Fehlerklasse, gemeldet als Hinweis):** Die Tabellen **Krankenhaus-
+     aufenthalte** und **Diagnosen** stehen VOR der Anamnese und sind ebenfalls nicht
+     merge-benannt – sie bleiben beim erneuten Erzeugen auf altem Stand (nicht fehlend, da im
+     Vordokument vorhanden). Ein eigener Container `#stmt-vordiag` wäre die saubere Lösung,
+     ist aber nicht-zusammenhängend (Pflegeperson/Zweck liegen dazwischen) und wurde bewusst
+     noch nicht angefasst.
+   Selbsttest „88" (10): `fresh` hat `#stmt-befund` und das Gitter trägt die Stufe; Merge mit
+   Container aktualisiert das Gitter; Altfall ohne Container setzt es ein, Kreuz korrekt, kein
+   doppeltes Gitter, kein doppelter Körperlicher Befund; Verankerung auf `stmt-befund`.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1748,8 +1785,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2208 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage).
+Der Selbsttest umfasst 2218 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 10 Befundblock-Merge).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
