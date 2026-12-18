@@ -2,7 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 echo ============================================================
-echo  Pflegegradassistent für Berater - lokaler Hilfsserver
+echo  Pflegegradassistent fuer Berater - lokaler Hilfsserver
 echo ============================================================
 echo.
 

@@ -1,0 +1,3 @@
+# Windows-Startdateien: CRLF-Zeilenenden unveraendert lassen (sonst "cho"-Fehler in cmd)
+*.bat -text
+*.cmd -text
