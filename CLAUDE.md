@@ -3,10 +3,12 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.11** (18.12.2026) – Befundblock (Körperlicher Befund, Kognitionsgitter,
-Problemlagen, Versorgungstabellen) in `#stmt-befund` gekapselt und beim erneuten Erzeugen
-vollständig aus dem frischen Dokument übernommen (Regel 88); zuvor ließ `mergeStellungnahme`
-ihn weg. Selbsttest 2218/2218, Servertest 113/113; noch NICHT als Master freigegeben.
+**Arbeitsstand: v67.12** (18.12.2026) – Beschreibende Antragstabellen überleben jetzt das
+Zusammenführen: der Befundblock (Körperlicher Befund, Kognitionsgitter, Problemlagen,
+Versorgung) in `#stmt-befund` und die Vordaten (Krankenhausaufenthalte, Diagnosen) in
+`#stmt-vordiag` werden beim erneuten Erzeugen vollständig aus dem frischen Dokument
+übernommen (Regel 88); zuvor ließ `mergeStellungnahme` sie weg bzw. auf altem Stand.
+Selbsttest 2221/2221, Servertest 113/113; noch NICHT als Master freigegeben.
 
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
 Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
@@ -1711,15 +1713,19 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
      Block nicht), nur eingesetzt.
    - **Nur der Antrag** (Erst-/Höherstufung) hat `#stmt-befund`; Widerspruch und Anhörung haben
      keinen und bleiben unberührt. Rein additiv, keine Bewertung (Regel 11).
-   - **Noch offen (gleiche Fehlerklasse, gemeldet als Hinweis):** Die Tabellen **Krankenhaus-
-     aufenthalte** und **Diagnosen** stehen VOR der Anamnese und sind ebenfalls nicht
-     merge-benannt – sie bleiben beim erneuten Erzeugen auf altem Stand (nicht fehlend, da im
-     Vordokument vorhanden). Ein eigener Container `#stmt-vordiag` wäre die saubere Lösung,
-     ist aber nicht-zusammenhängend (Pflegeperson/Zweck liegen dazwischen) und wurde bewusst
-     noch nicht angefasst.
-   Selbsttest „88" (10): `fresh` hat `#stmt-befund` und das Gitter trägt die Stufe; Merge mit
+   - **Vordaten-Tabellen (v67.12):** Die Tabellen **Krankenhausaufenthalte** und **Diagnosen**
+     stehen VOR der Anamnese (Pflegeperson/Zweck liegen dazwischen, deshalb ein EIGENER
+     Container, nicht derselbe wie der Befundblock) und hatten dieselbe Lücke: Eine neu
+     hinzugefügte Diagnose erschien beim erneuten Erzeugen nicht. Jetzt in `<div id="stmt-vordiag">`
+     gekapselt und ebenso vollständig aus `fresh` übernommen. Im Altfall ohne Container entfernt
+     `entferneUeberschriftMitTabelle` die alten, unverpackten „Krankenhausaufenthalte"/„Diagnosen"
+     (per Überschriftstext) und setzt den Container vor der „Anamnese"-Überschrift ein
+     (`antragAnamneseUeberschrift`) – ohne Duplikat. Bei `artGewechselt` nur einsetzen, nicht
+     entfernen (fremde Vorlage hat die Tabellen nicht an dieser Stelle).
+   Selbsttest „88" (13): `fresh` hat `#stmt-befund` und das Gitter trägt die Stufe; Merge mit
    Container aktualisiert das Gitter; Altfall ohne Container setzt es ein, Kreuz korrekt, kein
-   doppeltes Gitter, kein doppelter Körperlicher Befund; Verankerung auf `stmt-befund`.
+   doppeltes Gitter, kein doppelter Körperlicher Befund; Verankerung auf `stmt-befund`; für
+   `#stmt-vordiag` dieselbe Zusage (neue Diagnose übernommen, alte weg, kein doppeltes „Diagnosen").
 
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
@@ -1785,8 +1791,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2218 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 10 Befundblock-Merge).
+Der Selbsttest umfasst 2221 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle

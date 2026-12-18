@@ -3344,6 +3344,33 @@ async function selbsttest() {
                 pruefe('Befundblock: kein doppelter Körperlicher Befund', zaehlH2(mergedB, 'Körperlicher Befund'), 1);
                 pruefeWahr('Befundblock: Merge ist auf #stmt-befund verankert', String(mergeStellungnahme).indexOf('stmt-befund') !== -1);
 
+                // Vordaten-Block (#stmt-vordiag): Krankenhausaufenthalte und Diagnosen
+                const dIcd = document.getElementById('diag-icd-1'), dTxt = document.getElementById('diag-txt-1');
+                const icdAlt = dIcd ? dIcd.value : '', txtAlt = dTxt ? dTxt.value : '';
+                const diagText = (html) => { const d = document.createElement('div'); d.innerHTML = html;
+                    let g = null; for (const t of d.querySelectorAll('table')) { const h = t.previousElementSibling;
+                        if (h && /^Diagnosen$/.test(h.textContent.trim())) { g = t; break; } }
+                    return g ? g.textContent : ''; };
+                const zaehlDiag = (html) => { const d = document.createElement('div'); d.innerHTML = html;
+                    return [...d.querySelectorAll('h2')].filter(h => h.textContent.trim() === 'Diagnosen').length; };
+                if (dIcd && dTxt) {
+                    dIcd.value = 'F32.1'; dTxt.value = 'Depression';
+                    const vd1 = buildHoeherstufung('Notizen.', {}, '', '');
+                    pruefeWahr('Vordaten: frisches Dokument hat #stmt-vordiag mit Diagnose',
+                        /id="stmt-vordiag"/.test(vd1) && diagText(vd1).indexOf('F32.1') !== -1);
+                    dIcd.value = 'G30.9'; dTxt.value = 'Alzheimer';
+                    const vd2 = buildHoeherstufung('Notizen.', {}, '', '');
+                    const vMergeA = mergeStellungnahme(vd1, vd2);
+                    pruefeWahr('Vordaten: Merge übernimmt die neue Diagnose, verwirft die alte',
+                        diagText(vMergeA).indexOf('G30.9') !== -1 && diagText(vMergeA).indexOf('F32.1') === -1);
+                    const vAlt = vd1.replace('<div id="stmt-vordiag">', '<div data-alt="1">');
+                    const vMergeB = mergeStellungnahme(vAlt, vd2);
+                    pruefeWahr('Vordaten: Altfall ohne Container wird eingesetzt, kein Duplikat',
+                        /id="stmt-vordiag"/.test(vMergeB) && diagText(vMergeB).indexOf('G30.9') !== -1
+                        && diagText(vMergeB).indexOf('F32.1') === -1 && zaehlDiag(vMergeB) === 1);
+                    dIcd.value = icdAlt; dTxt.value = txtAlt;
+                }
+
                 // Stand wiederherstellen
                 if (typeof alt426 === 'number') setzeBewertung('own', id426, alt426, 'berater'); else { delete stateEigene.values[id426]; }
                 if (typeof alt461 === 'number') setzeBewertung('own', id461, alt461, 'berater'); else { delete stateEigene.values[id461]; }

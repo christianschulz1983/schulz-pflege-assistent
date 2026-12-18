@@ -375,6 +375,26 @@ function antragModulUeberschrift(root) {
     return p;
 }
 
+// Die Überschrift „Anamnese" vor der Mitschrift (#stmt-notes). Grenze für das Einfügen des
+// Vordaten-Blocks (#stmt-vordiag) in älteren Antragsdokumenten ohne Container.
+function antragAnamneseUeberschrift(root) {
+    const notes = root.querySelector('#stmt-notes');
+    if (!notes) return null;
+    let p = notes.previousElementSibling;
+    while (p && !/^H2$/i.test(p.tagName)) p = p.previousElementSibling;
+    return p;
+}
+
+// Eine Abschnitts-Überschrift (H2) mit genau diesem Text und die ihr folgende Tabelle
+// entfernen – für den Altfall ohne Container, damit nichts doppelt stehen bleibt.
+function entferneUeberschriftMitTabelle(root, text) {
+    const h = Array.from(root.querySelectorAll('h2')).find(x => x.textContent.trim() === text);
+    if (!h) return;
+    const t = h.nextElementSibling;
+    if (t && /^TABLE$/i.test(t.tagName)) t.remove();
+    h.remove();
+}
+
 function mergeStellungnahme(existingHtml, freshHtml) {
     const parse = h => { const d = document.createElement('div'); d.innerHTML = h; return d; };
     const cur = parse(existingHtml);
@@ -477,6 +497,26 @@ function mergeStellungnahme(existingHtml, freshHtml) {
         }
     } else if (!fBef && cBef) {
         cBef.remove();
+    }
+    /* VORDATEN-TABELLEN DES ANTRAGS (#stmt-vordiag): Krankenhausaufenthalte und Diagnosen.
+       Ebenfalls rein gerechnet (Regel 11) – beim Zusammenführen vollständig aus dem frischen
+       Dokument übernommen, sonst blieben sie auf altem Stand (neue Diagnose erschien nicht). */
+    const fVd = fresh.querySelector('#stmt-vordiag'), cVd = cur.querySelector('#stmt-vordiag');
+    if (fVd && cVd) {
+        cVd.outerHTML = fVd.outerHTML;
+    } else if (fVd && !cVd) {
+        const anamneseH2 = antragAnamneseUeberschrift(cur);
+        if (anamneseH2) {
+            if (!artGewechselt) {
+                entferneUeberschriftMitTabelle(cur, 'Krankenhausaufenthalte');
+                entferneUeberschriftMitTabelle(cur, 'Diagnosen');
+            }
+            // Erneut suchen – das Entfernen kann die Referenz verschoben haben.
+            const anker = antragAnamneseUeberschrift(cur);
+            if (anker) anker.insertAdjacentHTML('beforebegin', fVd.outerHTML);
+        }
+    } else if (!fVd && cVd) {
+        cVd.remove();
     }
     const fB = fresh.querySelector('#stmt-belege'), cB = cur.querySelector('#stmt-belege');
     if (fB && cB) cB.outerHTML = fB.outerHTML;

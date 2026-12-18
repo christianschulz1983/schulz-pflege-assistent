@@ -440,10 +440,18 @@ function buildHoeherstufung(notesOverride, begruendungen, allgemeinText, anamnes
 
     <p>${zweck}</p>
 
+    ${/* Vordaten-Tabellen (Krankenhausaufenthalte, Diagnosen) in EINEM Container mit
+          stabiler Kennung: rein gerechnet/beschreibend (Regel 11), werden beim erneuten
+          Erzeugen vollständig aus dem frischen Dokument übernommen (mergeStellungnahme).
+          Ohne die Kennung blieben sie beim Zusammenführen auf altem Stand – eine neu
+          hinzugefügte Diagnose erschien nicht. Getrennt von #stmt-befund, weil Anamnese
+          und „Aktuelle Situation" (von Hand bearbeitbar) dazwischenliegen. */''}
+    <div id="stmt-vordiag">
     ${tabellenBlock('Krankenhausaufenthalte', ['von', 'bis', 'Aufnahmediagnose'],
         erfZeilenGefuellt('krankenhaus', ['von', 'bis', 'grund']).map(z => [formatDE(z[0]), formatDE(z[1]), z[2]]))}
 
     ${tabellenBlock('Diagnosen', ['ICD-10-Code', 'Diagnose', 'Erstdiagnose'], diagZeilen)}
+    </div>
 
     ${/* „Anamnese" bleibt die große Überschrift. Darunter zwei untergeordnete Abschnitte:
           was das Vorgutachten festgehalten hat (kurz zusammengefasst, Viertelseite) und
