@@ -7527,6 +7527,10 @@ async function selbsttest() {
                 typeof aiReadGutachten === 'function'
                 && /KI_ABGESCHNITTEN/.test(aiReadGutachten.toString())
                 && /schemaSchlank[\s\S]*delete[\s\S]*anamnese/.test(aiReadGutachten.toString()));
+            pruefeWahr('Einlesen: schlanker Rückfall greift AUCH beim Timeout und spart den Versorgungs-Aufruf',
+                typeof aiReadGutachten === 'function'
+                && /KI_ABGESCHNITTEN\|KI_ZEITUEBERSCHREITUNG/.test(aiReadGutachten.toString())
+                && /!knappWegenLaenge/.test(aiReadGutachten.toString()));
             pruefeWahr('Höherstufung: Versorgung läuft in einem EIGENEN Aufruf (nicht im großen Hauptaufruf)',
                 typeof aiReadGutachten === 'function'
                 && /haVorbefund/.test(aiReadGutachten.toString())

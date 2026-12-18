@@ -583,20 +583,22 @@ async function aiReadGutachten(event, ziel) {
                 data = kiJsonAusAntwort(response);
             } catch (e) {
                 aiError = e;
-                // War die Antwort zu lang (abgeschnitten)? Ein zweiter, SCHLANKER Versuch: nur
-                // Bewertungen, Stammdaten, Modulsummen und Diagnosen – OHNE die langen Freitexte
-                // (Anamnese, Befund, Versorgung). So kommen wenigstens die Wertungspunkte und die
-                // Berechnung zustande, statt in die lokale Vorab-Füllung zu fallen. Der Versuch
-                // greift NUR nach einem Fehlschlag und kann deshalb nichts Funktionierendes stören.
-                if (e && /KI_ABGESCHNITTEN/.test(e.message || '')) {
+                // War die Antwort zu lang (abgeschnitten) ODER kam sie nicht rechtzeitig (Timeout)?
+                // Ein zweiter, SCHLANKER Versuch: nur Bewertungen, Stammdaten, Modulsummen und
+                // Diagnosen – OHNE die langen Freitexte (Anamnese, Befund, Versorgung). Die kleinere
+                // Antwort wird deutlich schneller erzeugt und kommt bei großen Gutachten oft noch
+                // durch, wo die volle Anfrage ins Token- oder Zeitlimit lief. So kommen wenigstens die
+                // Wertungspunkte und die Berechnung zustande, statt in die lokale Vorab-Füllung zu
+                // fallen. Greift NUR nach einem Fehlschlag und kann nichts Funktionierendes stören.
+                if (e && /KI_ABGESCHNITTEN|KI_ZEITUEBERSCHREITUNG/.test(e.message || '')) {
                     try {
-                        updateOverlay("Antwort war zu lang – schlanker Versuch (nur Bewertungen)...", 72);
+                        updateOverlay("Volle Antwort kam nicht durch – schlanker Versuch (nur Bewertungen)...", 72);
                         const schemaSchlank = JSON.parse(JSON.stringify(responseSchema));
                         delete schemaSchlank.properties.anamnese;
                         delete schemaSchlank.properties.befund;
                         delete schemaSchlank.properties.versorgung;
                         const partsSchlank = userParts.concat([{ text:
-                            "WICHTIG: Die vorige Antwort war zu lang und wurde abgeschnitten. Gib jetzt NUR "
+                            "WICHTIG: Der vorige Versuch war zu lang oder zu langsam und kam nicht durch. Gib jetzt NUR "
                             + "die Bewertungen (values_orig), die Stammdaten, die Modulsummen und die Diagnosen "
                             + "zurück – KEINE Anamnese, KEINEN Befund, KEINE Versorgung. Fasse dich knapp." }]);
                         const payloadSchlank = {
@@ -616,7 +618,7 @@ async function aiReadGutachten(event, ziel) {
             // vom großen Hauptaufruf, der sonst am Token-Limit abbrach („Das kommt beim HA").
             // Scheitert dieser Aufruf, bleibt die Versorgung leer; Kriterien, Stammdaten und
             // Diagnosen stehen trotzdem. VORBEFUND_SCHEMA liegt in js/vorbefund.js.
-            if (data && haVorbefund && typeof VORBEFUND_SCHEMA !== 'undefined'
+            if (data && haVorbefund && !knappWegenLaenge && typeof VORBEFUND_SCHEMA !== 'undefined'
                 && typeof vorbefundImportAnweisung === 'function') {
                 try {
                     updateOverlay("Versorgung (Hilfsmittel, Pflegepersonen, Arztbesuche) wird gelesen...", 80);
@@ -661,7 +663,7 @@ async function aiReadGutachten(event, ziel) {
                 if (scanInfo) data._scan = scanInfo;
                 openImportReview(file, data, mimeType);
                 showToast(knappWegenLaenge
-                    ? "Gutachten gelesen ✓ (schlanker Versuch, weil die Antwort zu lang war): Bewertungen und Diagnosen stehen – Anamnese und Befund bitte aus der PDF ergänzen."
+                    ? "Gutachten gelesen ✓ (schlanker Versuch, weil die volle Antwort nicht durchkam): Bewertungen und Diagnosen stehen – Anamnese und Befund bitte aus der PDF ergänzen."
                     : versorgungFehlt
                         ? "Gutachten gelesen ✓ – Bewertungen, Stammdaten und Diagnosen stehen. Die Versorgungstabellen konnten nicht gelesen werden; bitte aus der PDF ergänzen."
                         : "Gutachten gelesen ✓ – bitte prüfen und übernehmen.", "success");

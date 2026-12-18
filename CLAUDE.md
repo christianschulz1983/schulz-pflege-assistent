@@ -3,12 +3,15 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.12** (18.12.2026) – Beschreibende Antragstabellen überleben jetzt das
-Zusammenführen: der Befundblock (Körperlicher Befund, Kognitionsgitter, Problemlagen,
-Versorgung) in `#stmt-befund` und die Vordaten (Krankenhausaufenthalte, Diagnosen) in
-`#stmt-vordiag` werden beim erneuten Erzeugen vollständig aus dem frischen Dokument
-übernommen (Regel 88); zuvor ließ `mergeStellungnahme` sie weg bzw. auf altem Stand.
-Selbsttest 2221/2221, Servertest 113/113; noch NICHT als Master freigegeben.
+**Arbeitsstand: v67.13** (18.12.2026) – Schlanker Rückfall beim Einlesen greift jetzt AUCH
+beim Timeout, nicht nur beim Abschneiden (`aiReadGutachten`, Regel 39/63). Gemeldet (Kollegin
+Katja, online, heruntergeladenes PDF): „liest die Gutachten nicht mehr aus" mit Meldung
+„Google hat nicht rechtzeitig geantwortet (Zeitgrenze überschritten)". Bei `KI_ZEITUEBERSCHREITUNG`
+startet nun EIN zweiter, kleinerer Versuch (nur Bewertungen/Stammdaten/Modulsummen/Diagnosen,
+ohne die langen Freitexte); die kleinere Antwort kommt bei großen Gutachten oft noch durch.
+Auf dem schlanken Weg entfällt der separate Versorgungs-Aufruf (`!knappWegenLaenge`), damit
+kein zweiter langer Timeout entsteht. Selbsttest 2222/2222, Servertest 113/113; noch NICHT als
+Master freigegeben. **Vorher:** v67.12 (Befund-/Vordaten-Block überlebt den Merge, Regel 88).
 
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
 Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
@@ -593,6 +596,19 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    `anfrageMs`, zusammen `gesamtMs`, höchstens `maxModelle` Modelle; nach einer
    Zeitüberschreitung kein weiteres Modell mit derselben Datei; bei 429 kein Warten.
    Knopf **„Abbrechen"** im Ladefenster (`kiAbbrechen`), Anzeige des laufenden Modells.
+   **Nachtrag (v67.13): schlanker Rückfall auch beim Timeout.** Gemeldet (Kollegin Katja,
+   online, heruntergeladenes PDF): „liest die Gutachten nicht mehr aus", rote Meldung
+   „Google hat nicht rechtzeitig geantwortet (Zeitgrenze überschritten)". Das ist der
+   `KI_ZEITUEBERSCHREITUNG`-Zweig von `kiFehlerErklaerung` – KEIN Schlüsselproblem. Häufigste
+   Ursache: Die App läuft **online** (ohne lokalen Server), deshalb geht das ganze PDF an
+   Google und die Anfrage ist groß/langsam; über den lokalen Server (`127.0.0.1:8765`) extrahiert
+   `pflege_server.py` vorher den Text und die Anfrage wird klein. Code-seitig fängt der schlanke
+   Rückfall in `aiReadGutachten` (Regel 63) jetzt AUCH `KI_ZEITUEBERSCHREITUNG` (vorher nur
+   `KI_ABGESCHNITTEN`): ein zweiter, kleinerer Versuch (ohne Anamnese/Befund/Versorgung) kommt
+   bei großen Gutachten oft noch durch. Auf dem schlanken Weg entfällt der separate
+   Versorgungs-Aufruf (`!knappWegenLaenge`), damit kein zweiter langer Timeout entsteht.
+   Selbsttest (16. KI-Antwort-Prüfung): Bedingung nennt `KI_ABGESCHNITTEN|KI_ZEITUEBERSCHREITUNG`
+   und `!knappWegenLaenge`. Der Live-KI-Aufruf selbst ist ohne Schlüssel nicht prüfbar.
 
 40. **Ärztliche Unterlagen als Beleg in Widerspruch und Anhörung** (`js/belege.js`, Karte
    `#belege-bereich` auf Reiter 1; die Anlagenliste aus `js/anlagen.js` steht nicht mehr in der
@@ -1791,8 +1807,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2221 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 15 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge).
+Der Selbsttest umfasst 2222 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 16 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
