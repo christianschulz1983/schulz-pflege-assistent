@@ -7777,6 +7777,67 @@ async function selbsttest() {
             }
         }
 
+        // ---------- 89. Gründlich per Bild lesen (Bild-zuerst-Modus auf Knopfdruck) ----------
+        /* Regel 89: Der Verfasser kann per Knopf ALLE Spalten-Module (1,2,3,4,6) aus dem Bild
+           neu lesen – der Koordinaten-/Textleser wird zur Gegenprobe. Standard bleibt unberührt.
+           Der Live-KI-Aufruf ist ohne Schlüssel nicht prüfbar; getestet werden Aufbau, Bausteine
+           und Regel 11 (nichts wird automatisch eingetragen). */
+        if (typeof gruendlichBildLesen === 'function') {
+            // Spalten-Module, Modul 5 vertagt
+            pruefeWahr('Gründlich: GRUENDLICH_MODULE schließt Modul 5 aus',
+                Array.isArray(GRUENDLICH_MODULE) && GRUENDLICH_MODULE.indexOf(5) === -1 && GRUENDLICH_MODULE.length >= 4);
+            pruefeWahr('Gründlich: gruendlichModule() liefert nur lesbare Spalten-Module (kein Modul 5)',
+                gruendlichModule().length > 0 && gruendlichModule().every(m => m !== 5 && bildModulKriterien([m]).length > 0));
+            // Nutzt die geteilten, getesteten Bausteine
+            const q89 = gruendlichBildLesen.toString();
+            pruefeWahr('Gründlich: liest je Modul (bildModulKriterien) mit Prompt/Schema/Auswertung',
+                /bildModulKriterien/.test(q89) && /bildNachfragePrompt/.test(q89)
+                && /bildNachfrageSchema/.test(q89) && /bildNachfrageAuswerten/.test(q89) && /callGeminiWithFallback/.test(q89));
+            // Regel 11: der Leser selbst trägt nichts ein – das tut erst die Übernahme
+            pruefeWahr('Gründlich: der Leser selbst setzt keine Bewertung (Regel 11)',
+                !/rvValNum|setzeBewertung/.test(q89));
+            pruefeWahr('Gründlich: ein Modul-Fehler bricht den Durchgang nicht ab (try je Modul, gruendlichFehler)',
+                /gruendlichFehler/.test(q89) && /catch/.test(q89));
+            // Übernahme geht über denselben Weg wie eine Handkorrektur und baut das Formular neu auf
+            const qa89 = gruendlichAlleUebernehmen.toString();
+            pruefeWahr('Gründlich: „Alle übernehmen" nutzt rvValNum und rvFormNeu',
+                /rvValNum/.test(qa89) && /rvFormNeu/.test(qa89));
+            // Anzeige: per-Modul-Übernehmen-Knopf + „Alle übernehmen" + Gegenprobe „bisher:"
+            if (typeof gruendlichBildAnzeigen === 'function') {
+                const merk89 = { rv: reviewData, bv: bildVorschlaege };
+                const div89 = document.createElement('div'); div89.id = 'rev-gruendlich-bild';
+                document.body.appendChild(div89);
+                try {
+                    const vm89 = {}; ITEMS.forEach(i => { vm89[i.id] = (i.m === 5 && i.group !== 'D') ? { count: 0, period: 'W' } : 0; });
+                    reviewData = { valuesMap: vm89, extracted: { raws: [0, 0, 0, 2, 0, 0], weights: [0, 0, 0, 0, 0, 0] } };
+                    const it89 = ITEMS.find(i => i.nr === '4.4.2');
+                    bildVorschlaege = { '4.4.2': 2 };
+                    gruendlichBildAnzeigen([4]);
+                    const h89 = div89.innerHTML;
+                    pruefeWahr('Gründlich-Anzeige: Knopf „Modul 4 übernehmen" vorhanden', /bildVorschlagUebernehmen\(4\)/.test(h89));
+                    pruefeWahr('Gründlich-Anzeige: Knopf „Alle übernehmen" vorhanden', /gruendlichAlleUebernehmen\(\)/.test(h89));
+                    pruefeWahr('Gründlich-Anzeige: zeigt den Bild-Wert von 4.4.2', h89.indexOf(it89.opts[2]) >= 0);
+                    pruefeWahr('Gründlich-Anzeige: Gegenprobe „bisher:" bei Abweichung', /bisher:/.test(h89));
+                } finally { reviewData = merk89.rv; bildVorschlaege = merk89.bv; document.body.removeChild(div89); }
+            }
+            // Der Knopf steht in der Prüfansicht – nur beim echten Import, nicht bei der Rekonstruktion
+            if (typeof buildReviewKriterien === 'function') {
+                const merkUp89 = letzterUpload;
+                try {
+                    letzterUpload = { base64: 'XXXX', mime: 'application/pdf' };
+                    const prov89 = new Set();
+                    const revImp89 = { nurKriterien: false, provided: prov89, valuesMap: {}, rekonstruiert: [] };
+                    const htmlImp89 = buildReviewKriterien(revImp89);
+                    pruefeWahr('Gründlich: Knopf steht in der Prüfansicht beim echten Import',
+                        /gruendlichBildLesen\(\)/.test(htmlImp89) && /rev-gruendlich-bild/.test(htmlImp89));
+                    const revRek89 = { nurKriterien: true, provided: prov89, valuesMap: {}, rekonstruiert: [] };
+                    const htmlRek89 = buildReviewKriterien(revRek89);
+                    pruefeWahr('Gründlich: kein Knopf bei der Anhörungs-Rekonstruktion',
+                        !/gruendlichBildLesen\(\)/.test(htmlRek89));
+                } finally { letzterUpload = merkUp89; }
+            }
+        }
+
         // ---------- 72/73. Komfort-Abläufe nach dem Import (js/nachimport.js) ----------
         /* Feature 1 (Regel 72): Anhörungs-Kette im Ausweichweg. Feature 2 (Regel 73): Frage
            nach weiteren Unterlagen in allen Vorgängen. Beide rein additiv, nichts wird

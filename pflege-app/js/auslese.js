@@ -1276,6 +1276,127 @@ function rvFormNeu() {
     if (typeof nameHinweisAnzeigen === 'function') nameHinweisAnzeigen();
 }
 
+/* ---------- BILD-ZUERST: „Gründlich per Bild lesen" (Modus auf Knopfdruck) ----------
+   Der heutige Standardweg bleibt unberührt: lokaler Koordinatenleser + KI + Gegenproben
+   (Regel 45/70/77). Der Verfasser kann jedoch per Knopf die VERLÄSSLICHSTE, layout-
+   unabhängige Lesung anstoßen: Jedes Spalten-Modul (1, 2, 3, 4, 6) wird – unabhängig davon,
+   ob der Melder es für strittig hält – noch einmal AUS DEM BILD gelesen, Modul für Modul
+   mit der fokussierten Frage je Kriterium („welche der vier Spalten ist angekreuzt, 0–3?").
+   Damit wird das Bild zum Haupt-Leseweg und der Koordinaten-/Textleser zur Gegenprobe
+   (sichtbar als „bisher: …", wenn das Bild abweicht). Je Modul EINE Anfrage: fokussiert,
+   robust (ein Modul-Fehler bricht nicht alles ab, die übrigen stehen trotzdem) und mit
+   kleiner Antwort (kein Token-Limit, Regel 63). Modul 5 (Häufigkeit/Zeitraum statt Spalte)
+   ist eine andere Frage und folgt als eigener Schritt.
+   Regel 11 bleibt: nichts wird automatisch eingetragen. Das Ergebnis ist ein VORSCHLAG;
+   übernommen wird erst mit Klick, über denselben Weg wie eine Handkorrektur (rvValNum).
+   Ehrliche Grenze: Die inhaltliche Trefferquote ist nur mit gültigem Google-Schlüssel im
+   echten Betrieb prüfbar – der Selbsttest sichert Aufbau und Bausteine. */
+const GRUENDLICH_MODULE = [1, 2, 3, 4, 6];   // Spalten-Module; Modul 5 (Häufigkeiten) vertagt
+let gruendlichFehler = {};   // modulNr -> Fehlermeldung, falls ein Modul nicht gelesen werden konnte
+let gruendlichLaeuft = false;
+
+// Welche Spalten-Module lassen sich überhaupt per Bild lesen (vier Optionen je Kriterium)?
+function gruendlichModule() {
+    return GRUENDLICH_MODULE.filter(m => bildModulKriterien([m]).length > 0);
+}
+
+async function gruendlichBildLesen() {
+    const box = document.getElementById('rev-gruendlich-bild');
+    if (!reviewData || gruendlichLaeuft) return;
+    if (!letzterUpload || !letzterUpload.base64) {
+        if (box) box.innerHTML = '<div class="hinweis-warnung">Die Gutachten-Datei ist nicht mehr im Speicher – bitte das Gutachten neu einlesen.</div>';
+        return;
+    }
+    const module = gruendlichModule();
+    if (!module.length) { if (box) box.innerHTML = ''; return; }
+    gruendlichLaeuft = true;
+    bildVorschlaege = {};          // Store mit der Bild-Nachfrage geteilt (Übernahme nutzt dieselbe)
+    gruendlichFehler = {};
+    try {
+        for (let idx = 0; idx < module.length; idx++) {
+            const m = module[idx];
+            const kriterien = bildModulKriterien([m]);
+            if (box) box.innerHTML = '<div style="padding:8px 10px;border-radius:6px;background:#eff6ff;'
+                + 'border:1px solid #bfdbfe;color:#1d4ed8"><i>Gründlich per Bild: Modul ' + m
+                + ' wird gelesen … (' + (idx + 1) + ' von ' + module.length + ')</i></div>';
+            try {
+                const userParts = [{ text: bildNachfragePrompt(kriterien) },
+                                   { inlineData: { mimeType: letzterUpload.mime, data: letzterUpload.base64 } }];
+                const payload = { contents: [{ role: 'user', parts: userParts }],
+                                  generationConfig: { responseMimeType: 'application/json', responseSchema: bildNachfrageSchema() } };
+                const antwort = kiJsonAusAntwort(await callGeminiWithFallback(payload,
+                    'Du liest Ankreuzungen aus einem deutschen Pflegegutachten (NBA, SGB XI) exakt aus dem beigefügten Bild.'));
+                const teil = bildNachfrageAuswerten(antwort, kriterien.map(i => i.nr));
+                Object.keys(teil).forEach(nr => { bildVorschlaege[nr] = teil[nr]; });
+            } catch (e) {
+                // Ein Modul-Fehler bricht den Durchgang NICHT ab – die anderen Module stehen trotzdem.
+                gruendlichFehler[m] = (typeof kiFehlerErklaerung === 'function') ? kiFehlerErklaerung(e) : (e && e.message || 'Fehler');
+            }
+        }
+    } finally {
+        gruendlichLaeuft = false;
+    }
+    gruendlichBildAnzeigen(module);
+}
+
+function gruendlichBildAnzeigen(module) {
+    const box = document.getElementById('rev-gruendlich-bild');
+    if (!box) return;
+    const namen = ['', 'Modul 1', 'Modul 2', 'Modul 3', 'Modul 4', 'Modul 5', 'Modul 6'];
+    const cross = bildNachfrageCrosscheck(bildVorschlaege);
+    const gelesen = module.filter(m => bildModulKriterien([m]).some(i => bildVorschlaege[i.nr] !== undefined));
+    if (!gelesen.length) {
+        box.innerHTML = '<div class="hinweis-warnung">Die KI konnte im Bild keine eindeutigen Ankreuzungen erkennen. '
+            + 'Bitte die Module von Hand mit der PDF links abgleichen.'
+            + (Object.keys(gruendlichFehler).length ? '<br>' + gruendlichFehlerZeile() : '') + '</div>';
+        return;
+    }
+    let html = '<div style="padding:8px 10px;border-radius:6px;background:#eff6ff;border:1px solid #bfdbfe">'
+        + '<b>Gründlich per Bild gelesen (KI):</b> Vorschläge – nichts wird automatisch übernommen (Regel 11). '
+        + 'Der bisher gelesene Wert steht als Gegenprobe daneben, wo das Bild abweicht.';
+    module.forEach(m => {
+        const krit = bildModulKriterien([m]).filter(i => bildVorschlaege[i.nr] !== undefined);
+        if (!krit.length) {
+            if (gruendlichFehler[m]) html += '<div style="margin-top:8px"><u>' + namen[m]
+                + '</u> <span style="color:#b45309">– nicht gelesen (' + escapeHtml(gruendlichFehler[m]) + ')</span></div>';
+            return;
+        }
+        const c = cross[m];
+        html += '<div style="margin-top:8px"><u>' + namen[m] + '</u>'
+            + (c ? (c.passt
+                ? ' <span style="color:#1b7f3b">✓ Summe stimmt mit dem Gutachten (' + c.summeGutachten + ')</span>'
+                : ' <span style="color:#b45309">⚠ Summe ' + c.summeVorschlag + ' weicht von der gedruckten ' + c.summeGutachten + ' ab – bitte prüfen</span>') : '')
+            + '<br>' + krit.map(i => {
+                const bild = bildVorschlaege[i.nr];
+                const cur = (typeof reviewData.valuesMap[i.id] === 'number') ? reviewData.valuesMap[i.id] : 0;
+                const abw = (cur !== bild)
+                    ? ' <span style="color:#6b7280">(bisher: ' + escapeHtml(i.opts[cur] || String(cur)) + ')</span>'
+                    : '';
+                return escapeHtml(i.nr + ' ' + i.title) + ': <b>' + escapeHtml(i.opts[bild]) + '</b>' + abw;
+            }).join('<br>')
+            + '<br><button style="margin-top:4px" onclick="bildVorschlagUebernehmen(' + m + ')">Modul ' + m + ' übernehmen</button></div>';
+    });
+    html += '<div style="margin-top:10px"><button onclick="gruendlichAlleUebernehmen()">Alle gelesenen Spalten-Module übernehmen</button></div>';
+    html += '<div style="margin-top:6px;color:#6b7280;font-size:12px">Modul 5 (Häufigkeiten) ist nicht enthalten – '
+        + 'bitte von Hand mit der PDF abgleichen. Die inhaltliche Lesequalität bitte stichprobenweise gegen die PDF prüfen.</div>';
+    html += '</div>';
+    box.innerHTML = html;
+}
+
+function gruendlichFehlerZeile() {
+    return Object.keys(gruendlichFehler).map(m => 'Modul ' + m + ': ' + escapeHtml(gruendlichFehler[m])).join('<br>');
+}
+
+function gruendlichAlleUebernehmen() {
+    gruendlichModule().forEach(m => {
+        bildModulKriterien([m]).forEach(i => {
+            if (bildVorschlaege[i.nr] !== undefined && typeof rvValNum === 'function') rvValNum(i.id, bildVorschlaege[i.nr]);
+        });
+    });
+    rvFormNeu();
+    if (typeof showToast === 'function') showToast('Alle gelesenen Spalten-Module aus dem Bild übernommen – bitte prüfen.', 'info');
+}
+
 // Seitenliste kurz schreiben: aus 4,5,6,7,9 wird "4–7, 9".
 function seitenListe(seiten) {
     const s = (seiten || []).slice().sort((a, b) => a - b);
@@ -1805,6 +1926,18 @@ function buildReviewKriterien(rev) {
             <div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-weight:400">
                 Gelesen wird doppelt: koordinatengenau aus der Tabelle und durch die KI. Stimmen beide
                 überein, gilt der Wert als gesichert. Bitte nur die übrigen prüfen.</div>
+        </div>`;
+    }
+    /* BILD-ZUERST auf Knopfdruck (Modus): Nur beim echten Gutachten-Import und nur, solange
+       die Datei noch im Speicher liegt. Liest alle Spalten-Module aus dem Bild – der
+       verlässlichste, layout-unabhängige Weg; der Koordinaten-/Textleser ist dann die
+       Gegenprobe. Nichts wird automatisch übernommen (Regel 11). */
+    if (!rev.nurKriterien && letzterUpload && letzterUpload.base64 && gruendlichModule().length) {
+        html += `<div class="rev-bild-zuerst" style="margin:6px 0 12px">
+            <button type="button" onclick="gruendlichBildLesen()">🖼 Gründlich per Bild lesen (alle Spalten-Module)</button>
+            <span style="margin-left:8px;color:var(--text-muted);font-size:12px">Liest Modul 1–4 und 6 neu aus dem Bild;
+            der bisher gelesene Wert bleibt als Gegenprobe. Dauert etwas und braucht einen gültigen KI-Schlüssel.</span>
+            <div id="rev-gruendlich-bild" style="margin-top:8px"></div>
         </div>`;
     }
     for (let m = 1; m <= 6; m++) {

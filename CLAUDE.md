@@ -3,15 +3,18 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.13** (18.12.2026) – Schlanker Rückfall beim Einlesen greift jetzt AUCH
-beim Timeout, nicht nur beim Abschneiden (`aiReadGutachten`, Regel 39/63). Gemeldet (Kollegin
-Katja, online, heruntergeladenes PDF): „liest die Gutachten nicht mehr aus" mit Meldung
-„Google hat nicht rechtzeitig geantwortet (Zeitgrenze überschritten)". Bei `KI_ZEITUEBERSCHREITUNG`
-startet nun EIN zweiter, kleinerer Versuch (nur Bewertungen/Stammdaten/Modulsummen/Diagnosen,
-ohne die langen Freitexte); die kleinere Antwort kommt bei großen Gutachten oft noch durch.
-Auf dem schlanken Weg entfällt der separate Versorgungs-Aufruf (`!knappWegenLaenge`), damit
-kein zweiter langer Timeout entsteht. Selbsttest 2222/2222, Servertest 113/113; noch NICHT als
-Master freigegeben. **Vorher:** v67.12 (Befund-/Vordaten-Block überlebt den Merge, Regel 88).
+**Arbeitsstand: v67.14** (18.12.2026) – Bild-zuerst-Lesung als Modus auf Knopfdruck (Regel 89).
+Neuer Knopf „🖼 Gründlich per Bild lesen (alle Spalten-Module)" in der Prüfansicht: liest Modul
+1/2/3/4/6 Modul für Modul erneut AUS DEM BILD (fokussierte Spaltenfrage je Kriterium,
+layout-unabhängig), der Koordinaten-/Textleser wird zur Gegenprobe (sichtbar als „bisher: …",
+wo das Bild abweicht). Baut auf den getesteten Bild-Nachfrage-Bausteinen auf
+(`gruendlichBildLesen`, `gruendlichBildAnzeigen`, `gruendlichAlleUebernehmen` in `js/auslese.js`).
+Standard bleibt der heutige schnelle Weg; nichts wird automatisch eingetragen (Regel 11). Modul 5
+(Häufigkeiten) ist vertagt. Ehrliche Grenze: inhaltliche Trefferquote nur mit gültigem
+Google-Schlüssel im Betrieb prüfbar; der Selbsttest sichert Aufbau und Bausteine. Selbsttest
+2234/2234, Servertest 113/113 (Server unverändert); noch NICHT als Master freigegeben.
+**Vorher:** v67.13 (schlanker Rückfall beim Einlesen greift auch beim Timeout, Regel 39/63);
+v67.12 (Befund-/Vordaten-Block überlebt den Merge, Regel 88).
 
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
 Git-Tag `v67.08-master` (Vorgänger `v67.07-master`). Selbsttest 2190/2190 grün, alle
@@ -1743,6 +1746,44 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    doppeltes Gitter, kein doppelter Körperlicher Befund; Verankerung auf `stmt-befund`; für
    `#stmt-vordiag` dieselbe Zusage (neue Diagnose übernommen, alte weg, kein doppeltes „Diagnosen").
 
+89. **Bild-zuerst als Haupt-Leseweg – Modus auf Knopfdruck** (`gruendlichBildLesen`,
+   `gruendlichBildAnzeigen`, `gruendlichAlleUebernehmen`, `gruendlichModule`, `GRUENDLICH_MODULE`
+   in `js/auslese.js`; Knopf in `buildReviewKriterien`). Vorgabe des Verfassers: Das heutige
+   Einlesen ist koordinaten-zuerst (lokaler Spaltenleser + KI), Bild nur als Notnagel bei
+   strittigen Modulen (Regel 71/77). Die Kreuze sitzen je Gutachten/Scan/Druckqualität anders –
+   deshalb bleibt die Koordinatenlesung fehleranfällig. Die Umkehrung (Bild zuerst) ist der
+   größte Hebel für die Lesequalität, vervielfacht aber die KI-Anfragen je Einlesung – genau
+   das, was Last/Timeout treibt. Deshalb **nicht** als Zwangs-Standard, sondern als **Modus auf
+   Knopfdruck** (vom Verfasser so gewählt).
+   - **Knopf „🖼 Gründlich per Bild lesen (alle Spalten-Module)"** in der Prüfansicht, über der
+     Kriterienliste. Erscheint nur beim **echten Gutachten-Import** (`!rev.nurKriterien`) und
+     nur, solange die Datei im Speicher liegt (`letzterUpload.base64`). Nicht bei der
+     Anhörungs-Rekonstruktion (dort gibt es kein Bild).
+   - **Je Modul EINE Anfrage**, Modul für Modul (`gruendlichModule()` = 1,2,3,4,6; Modul 5
+     vertagt – Häufigkeit/Zeitraum ist eine andere Frage). Fokussiert, robust: ein Modul-Fehler
+     bricht den Durchgang nicht ab (`gruendlichFehler[m]`), die übrigen Module stehen trotzdem;
+     kleine Antwort → kein Token-Limit (Regel 63). Nutzt die getesteten Bausteine der
+     Bild-Nachfrage (`bildModulKriterien`, `bildNachfragePrompt`, `bildNachfrageSchema`,
+     `bildNachfrageAuswerten`, `bildNachfrageCrosscheck`) und teilt den Store `bildVorschlaege`.
+   - **Der Koordinaten-/Textleser wird zur Gegenprobe:** je Kriterium zeigt die Anzeige den
+     Bild-Wert und – wo das Bild abweicht – „(bisher: …)". Je Modul die Summen-Gegenprobe gegen
+     die gedruckte „Summe der Einzelpunkte" (Leitplanke Regel 70: stimmt der Vorschlag trotzdem
+     nicht mit der Summe, wird das gesagt, nicht gebogen).
+   - **Regel 11 unberührt:** Der Leser selbst trägt NICHTS ein. Übernommen wird nur mit Klick –
+     je Modul (`bildVorschlagUebernehmen`) oder „Alle gelesenen Spalten-Module übernehmen"
+     (`gruendlichAlleUebernehmen`) – über denselben Weg wie eine Handkorrektur (`rvValNum`),
+     danach `rvFormNeu` (Melder/Gegenproben ziehen nach).
+   - **Standard bleibt der heutige schnelle Weg.** Der Gründlich-Modus ist additiv und ändert am
+     automatischen Einlesen nichts.
+   - **Ehrliche Grenze:** Die inhaltliche Trefferquote der Seh-Lesung ist ohne gültigen
+     Google-Schlüssel hier nicht prüfbar – der Selbsttest sichert Aufbau, Bausteine und Regel 11.
+     Nächster Schritt (offen): Modul 5 (Häufigkeiten) per Bild.
+   Selbsttest „89" (12): GRUENDLICH_MODULE ohne Modul 5; gruendlichModule() nur lesbare
+   Spalten-Module; der Leser nutzt die Bausteine und setzt selbst keine Bewertung; Modul-Fehler
+   bricht nicht ab; „Alle übernehmen" nutzt rvValNum/rvFormNeu; Anzeige baut die Übernehmen-Knöpfe
+   und zeigt Bild-Wert samt „bisher:"-Gegenprobe; Knopf steht beim Import, fehlt bei der
+   Rekonstruktion.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1807,8 +1848,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2222 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 16 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge).
+Der Selbsttest umfasst 2234 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 16 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge + 12 Gruendlich-Bild-Lesen).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
