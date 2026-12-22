@@ -3,17 +3,16 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.14** (18.12.2026) – Bild-zuerst-Lesung als Modus auf Knopfdruck (Regel 89).
-Neuer Knopf „🖼 Gründlich per Bild lesen (alle Spalten-Module)" in der Prüfansicht: liest Modul
-1/2/3/4/6 Modul für Modul erneut AUS DEM BILD (fokussierte Spaltenfrage je Kriterium,
-layout-unabhängig), der Koordinaten-/Textleser wird zur Gegenprobe (sichtbar als „bisher: …",
-wo das Bild abweicht). Baut auf den getesteten Bild-Nachfrage-Bausteinen auf
-(`gruendlichBildLesen`, `gruendlichBildAnzeigen`, `gruendlichAlleUebernehmen` in `js/auslese.js`).
-Standard bleibt der heutige schnelle Weg; nichts wird automatisch eingetragen (Regel 11). Modul 5
-(Häufigkeiten) ist vertagt. Ehrliche Grenze: inhaltliche Trefferquote nur mit gültigem
-Google-Schlüssel im Betrieb prüfbar; der Selbsttest sichert Aufbau und Bausteine. Selbsttest
-2234/2234, Servertest 113/113 (Server unverändert); noch NICHT als Master freigegeben.
-**Vorher:** v67.13 (schlanker Rückfall beim Einlesen greift auch beim Timeout, Regel 39/63);
+**Arbeitsstand: v67.15** (22.12.2026) – Kompaktere Kriterienzeilen (Regel 90). Die Karten
+Vorgutachten / Anhörungsgutachten / Eigene Einschätzung (`.vorg-box`, `.own-box` in `styles.css`)
+sind deutlich flacher (min-height 60→28 px, Zellpadding 10→4 px, Wertschrift 15→12 px); eine
+volle Anhörungszeile mit drei Karten misst jetzt ~119 px statt ~216 px (gemessen), also knapp
+die Hälfte – es passen wesentlich mehr Zeilen auf eine A4-Seite. Reine CSS-Änderung, gilt für
+ALLE Vorgänge (Widerspruch, Erstantrag, Höherstufung, Anhörung) und Kinderfälle; keine Logik-
+oder Rechenänderung. Selbsttest 2234/2234, Servertest 113/113 (Server unverändert); noch NICHT
+als Master freigegeben.
+**Vorher:** v67.14 (Bild-zuerst-Lesung als Modus auf Knopfdruck, Regel 89);
+v67.13 (schlanker Rückfall beim Einlesen greift auch beim Timeout, Regel 39/63);
 v67.12 (Befund-/Vordaten-Block überlebt den Merge, Regel 88).
 
 **Mastercode: v67.08** (Stand 15.12.2026). Geprüfter, freigegebener Referenzstand –
@@ -1783,6 +1782,23 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    bricht nicht ab; „Alle übernehmen" nutzt rvValNum/rvFormNeu; Anzeige baut die Übernehmen-Knöpfe
    und zeigt Bild-Wert samt „bisher:"-Gegenprobe; Knopf steht beim Import, fehlt bei der
    Rekonstruktion.
+
+90. **Kompakte Kriterienzeilen (reine Darstellung)** (`styles.css`). Vorgabe des Verfassers:
+   Die Zeilenhöhe auf Reiter 3 („Einschätzung & Vergleich") ist zu groß – es sollen deutlich mehr
+   Zeilen auf eine A4-Seite passen, etwa die halbe Höhe. Umgesetzt an den drei Karten je Zeile
+   (`.vorg-box`, `.own-box`, und die blaue `.zweit-box` = Anhörungsgutachten):
+   `min-height` 60→28 px, `padding` 8/11→3/10 px, `gap` 5→2 px, `.vorg-box margin-bottom` 8→4 px,
+   Zell-`padding` der `.nba-row td` 10→4 px, Wertschrift `.vorg-val` 15→12 px (passt „entfällt oder
+   selbständig" wieder auf eine Zeile), `.vorg-dot` 10→8 px.
+   - **Gemessen:** eine volle Anhörungszeile mit allen drei Karten misst ~119 px statt vorher
+     ~216 px (Playwright-Messung an einer nachgebauten Zeile), also knapp die Hälfte. Tiefer geht
+     es ohne Lesbarkeitsverlust kaum – der umbrechende Referenztext und der Slider bilden den Boden.
+   - **Gilt für ALLE Vorgänge** (Widerspruch, Erstantrag, Höherstufung, Anhörung) und Kinderfälle,
+     weil alle dieselben Karten/Zeilen nutzen. **Keine** Logik-, Rechen- oder Wertänderung – die
+     Zahlen, Slider-Werte und Bewertungen bleiben unberührt (Regel 11 nicht betroffen).
+   - Die bereits halbierte Variante `.vorg-box.vorg-higher` (rot, wenn die eigene Einschätzung höher
+     ist) bleibt wie sie war. `styles.css` ist cache-gebustet (`?v=<Version>`), deshalb Version
+     mitziehen (Regel 81), sonst lädt der Browser die alte Höhe aus dem Cache.
 
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung

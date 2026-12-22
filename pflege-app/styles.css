@@ -224,7 +224,7 @@
         }
         .nba-row { border-bottom: 1px solid var(--border); transition: background 0.15s; cursor: default; }
         .nba-row:hover { background: var(--bg-hover); }
-        .nba-row td { padding: 10px 14px; font-size: 12px; vertical-align: middle; }
+        .nba-row td { padding: 4px 14px; font-size: 12px; vertical-align: middle; }
         .nba-row td.nr { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); width: 60px; text-align: center; border-right: 1px solid var(--border); }
         .nba-row td.title { color: var(--text-primary); font-weight: 600; }
         .nba-row td.slider-cell { width: 260px; }
@@ -457,14 +457,14 @@
 
         /* VORGUTACHTEN- & EIGENE-EINSCHÄTZUNG-BOXEN – gleiche Größe (Reiter "Einschätzung & Vergleich") */
         .vorg-box, .own-box {
-            box-sizing: border-box; width: 100%; min-height: 60px;
-            display: flex; flex-direction: column; justify-content: center; gap: 5px;
-            border-radius: 8px; padding: 8px 11px;
+            box-sizing: border-box; width: 100%; min-height: 28px;
+            display: flex; flex-direction: column; justify-content: center; gap: 2px;
+            border-radius: 8px; padding: 3px 10px;
             background: var(--cbg); border: 1px solid var(--cbd); border-left: 4px solid var(--c);
         }
         /* Vorgutachten: GELB (Standard) */
         .vorg-box {
-            margin-bottom: 8px;
+            margin-bottom: 4px;
             --c: #b45309; --cbg: rgba(245,158,11,0.12); --cbd: rgba(245,158,11,0.40);
         }
         /* Anhörungsgutachten (Zweitgutachten): BLAU – steht zwischen Vorgutachten
@@ -489,10 +489,10 @@
             letter-spacing: 0.12em; text-transform: uppercase; color: var(--c);
         }
         .vorg-content { display: flex; align-items: center; gap: 8px; }
-        .vorg-val { font-size: 15px; font-weight: 800; color: var(--c); font-style: italic; line-height: 1.1; }
+        .vorg-val { font-size: 12px; font-weight: 800; color: var(--c); font-style: italic; line-height: 1.1; }
         .vorg-val.vorg-empty { color: var(--text-muted); font-style: normal; }
         .vorg-scale { display: inline-flex; gap: 4px; margin-left: auto; }
-        .vorg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-bright); }
+        .vorg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-bright); }
         .vorg-dot.on { background: var(--c); box-shadow: 0 0 0 3px var(--cbg); }
         /* Bedienelemente der eigenen Einschätzung in Grün */
         .own-box input[type="range"]::-webkit-slider-thumb { background: var(--c); box-shadow: 0 1px 4px rgba(22,163,74,0.35); }
