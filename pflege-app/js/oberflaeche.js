@@ -76,7 +76,7 @@ function renderNBASection(prefix) {
                         <tr>
                             <th style="width:60px;border-right:1px solid var(--border);text-align:center">Nr.</th>
                             <th>Kriterien (BRi offiziell)</th>
-                            <th style="width:270px;text-align:center">Einstufung (Slider)</th>
+                            <th style="width:270px;text-align:center">Einstufung</th>
                             <th style="width:52px;text-align:center;border-left:1px solid var(--border)">Pkt</th>
                             <th style="width:46px;text-align:center;border-left:1px solid var(--border)">Info</th>
                         </tr>
