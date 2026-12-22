@@ -336,6 +336,9 @@ function renderRow(i, pref) {
     const kLage = (typeof kinderKriteriumLage === 'function') ? kinderKriteriumLage(i.nr)
                                                               : { aktiv: false, gesperrt: false };
     const gesperrt = !!kLage.gesperrt;
+    // Eigene Einschätzung: Erwachsene bekommen die Vier-Spalten-Wahl (0–3 zum Ankreuzen,
+    // wie im Gutachten); Kinderfälle behalten vorerst den Slider (samt Sperre/Dämpfung).
+    const kinderfall = (typeof istKinderfall === 'function') && istKinderfall();
     const kinderZusatz = gesperrt
         ? `<div class="alters-grund">${escapeHtml(kinderSperrText(i.nr))}</div>`
         : (kLage.aktiv ? `<div class="alters-norm">${escapeHtml(kinderNormText(i.nr))}</div>` : '');
@@ -347,10 +350,15 @@ function renderRow(i, pref) {
             ${vorgBox}
             <div class="own-box">
                 <div class="own-label">Eigene Einschätzung</div>
-                <div class="slider-wrapper">
+                ${kinderfall
+                    ? `<div class="slider-wrapper">
                     <input type="range" min="0" max="${i.opts.length-1}" step="1" value="${curIdx}"${gesperrt ? ' disabled' : ''} oninput="updateValue('${pref}',${i.id},this.value)">
                     <span class="slider-label" id="label-${pref}-${i.id}">${i.opts[curIdx]}</span>
+                </div>`
+                    : `<div class="stufen-wahl" role="group" aria-label="Eigene Einschätzung – Stufe wählen">
+                    ${i.opts.map((opt, idx) => `<button type="button" class="stufe-btn${idx===curIdx?' aktiv':''}" data-idx="${idx}" aria-pressed="${idx===curIdx?'true':'false'}" title="${escapeHtml(opt)}" onclick="updateValue('${pref}',${i.id},${idx})">${idx}</button>`).join('')}
                 </div>
+                <span class="stufe-label" id="label-${pref}-${i.id}">${escapeHtml(i.opts[curIdx])}</span>`}
                 ${kinderZusatz}
             </div>
         </td>
@@ -458,6 +466,13 @@ function updateValue(pref, id, idx) {
     setzeBewertung(pref, id, parseInt(idx), 'berater');
     const labelEl = document.getElementById('label-'+pref+'-'+id);
     if(labelEl) labelEl.innerText = ITEMS.find(it=>it.id===id).opts[idx];
+    // Vier-Spalten-Wahl (Erwachsene): aktiven Knopf nachziehen. Bei Kinderfällen (Slider)
+    // gibt es keine .stufe-btn, dann passiert hier nichts.
+    const row = document.getElementById('row-'+pref+'-'+id);
+    if(row) row.querySelectorAll('.stufe-btn').forEach(b=>{
+        const on = Number(b.dataset.idx) === parseInt(idx);
+        b.classList.toggle('aktiv', on); b.setAttribute('aria-pressed', on?'true':'false');
+    });
     calculate(pref);
     if(pref==='orig'){ refreshOrigRef(id); calculate('own'); updateLiveCompRows(); }
     gutachtenFelderNachKorrektur(pref);

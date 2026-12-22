@@ -271,6 +271,28 @@
         .m5-period-btn.active { background: var(--accent); color: white; }
         .m5-period-btn:hover:not(.active) { color: var(--text-primary); }
 
+        /* STUFENWAHL (Erwachsene, Regel 91): vier Spalten 0–3 zum Ankreuzen wie im
+           Gutachten – ersetzt den Slider in der eigenen Einschätzung. Alle Stufen stehen
+           nebeneinander, die gewählte ist markiert. Kinderfälle behalten den Slider. */
+        .stufen-wahl { display: flex; gap: 4px; width: 100%; }
+        .stufe-btn {
+            flex: 1; min-width: 0; min-height: 26px; padding: 2px 0;
+            display: flex; align-items: center; justify-content: center;
+            font-family: var(--font-mono); font-size: 15px; font-weight: 700; line-height: 1;
+            color: var(--text-secondary); background: var(--bg-card);
+            border: 1.5px solid var(--border-bright); border-radius: 6px; cursor: pointer;
+            transition: background 0.1s, border-color 0.1s, color 0.1s;
+        }
+        .stufe-btn:hover:not(.aktiv) { border-color: var(--c, var(--accent)); color: var(--text-primary); }
+        .stufe-btn.aktiv {
+            background: var(--c, var(--accent)); border-color: var(--c, var(--accent));
+            color: #fff; box-shadow: 0 1px 4px rgba(22,163,74,0.30);
+        }
+        .stufe-label {
+            display: block; margin-top: 3px; font-size: 11px; font-weight: 700;
+            color: var(--c, var(--accent)); line-height: 1.2; min-height: 12px;
+        }
+
         /* MODULE RESULT ROW */
         .mod-result-row td {
             padding: 10px 14px; font-family: var(--font-mono); font-size: 10px; font-weight: 700;

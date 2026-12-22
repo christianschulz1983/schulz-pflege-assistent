@@ -249,10 +249,19 @@ function goldMasterPruefen() {
 function goldOberflaeche() {
     const zeilen = [...document.querySelectorAll('tr.nba-row')]
         .filter(tr => tr.id.indexOf('row-own-') === 0);
-    const regler = zeilen.map(tr => tr.querySelector('input[type=range]')).filter(Boolean);
-    return {
-        zeilen: zeilen.length,
-        regler: regler.length,
-        gesperrt: regler.filter(r => r.disabled).length
-    };
+    // Bedienbares Eigen-Bedienelement je Zeile: ein Slider (Kinderfall oder Modul-5-Häufigkeit)
+    // ODER die Vier-Spalten-Wahl (Erwachsene, 0–3; Regel 91). Gezählt wird genau eines je Zeile,
+    // damit die Zusage "64 bedienbar, kein gesperrter" über beide Darstellungen gilt.
+    let bedienbar = 0, gesperrt = 0;
+    zeilen.forEach(tr => {
+        const range = tr.querySelector('input[type=range]');
+        if (range) { bedienbar++; if (range.disabled) gesperrt++; return; }
+        const wahl = tr.querySelector('.stufen-wahl');
+        if (wahl) {
+            bedienbar++;
+            const btns = [...wahl.querySelectorAll('.stufe-btn')];
+            if (btns.length && btns.every(b => b.disabled)) gesperrt++;
+        }
+    });
+    return { zeilen: zeilen.length, regler: bedienbar, gesperrt: gesperrt };
 }

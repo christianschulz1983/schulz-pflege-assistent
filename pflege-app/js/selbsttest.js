@@ -7838,6 +7838,67 @@ async function selbsttest() {
             }
         }
 
+        // ---------- 91. Vier-Spalten-Wahl statt Slider (Erwachsene; js/oberflaeche.js) ----------
+        /* Regel 91: In der eigenen Einschätzung ersetzt für Erwachsene eine Vier-Spalten-Wahl
+           (0–3 zum Ankreuzen, alle Stufen nebeneinander, die gewählte markiert) den Slider.
+           Kinderfälle behalten den Slider, Modul 5 behält die Häufigkeit. Reine Darstellung –
+           geschrieben wird weiter über updateValue → setzeBewertung (Regel 11). */
+        if (typeof fillTable === 'function' && typeof istKinderfall === 'function' && typeof goldOberflaeche === 'function') {
+            const merkG91 = document.getElementById('stam-geboren').value;
+            const merkB91 = document.getElementById('stam-begutachtung').value;
+            const setz91 = (g, b) => {
+                document.getElementById('stam-geboren').value = g;
+                document.getElementById('stam-begutachtung').value = b;
+                kinderAnsichtAktualisieren();
+            };
+            const zeile91 = nr => { const it = ITEMS.find(x => x.nr === nr); return document.getElementById('row-own-' + it.id); };
+            try {
+                // --- Erwachsener: Vier-Spalten-Wahl statt Slider -----------------------
+                setz91('1950-01-01', '2026-01-15');
+                pruefeWahr('Regel 91: Erwachsener ist kein Kinderfall', !istKinderfall());
+                const z411 = zeile91('4.1.1');
+                const wahl411 = z411.querySelector('.stufen-wahl');
+                pruefeWahr('Regel 91: 4.1.1 hat die Vier-Spalten-Wahl', !!wahl411);
+                pruefeWahr('Regel 91: 4.1.1 hat keinen Slider mehr', !z411.querySelector('input[type=range]'));
+                const btns411 = wahl411 ? [...wahl411.querySelectorAll('.stufe-btn')] : [];
+                pruefe('Regel 91: 4.1.1 zeigt alle Stufen nebeneinander', btns411.length, ITEMS.find(x => x.nr === '4.1.1').opts.length);
+                pruefe('Regel 91: 4.1.1 Positionen 0..n in Reihenfolge', btns411.map(b => b.textContent).join(''),
+                    btns411.map((_, i) => String(i)).join(''));
+                pruefe('Regel 91: 4.1.1 genau eine Stufe markiert', btns411.filter(b => b.classList.contains('aktiv')).length, 1);
+
+                // --- updateValue schreibt über setzeBewertung und markiert den Knopf ----
+                const it21 = ITEMS.find(x => x.nr === '4.2.1');
+                const altW = zustandZu('own').values[it21.id] || 0;
+                const neu = altW === 2 ? 1 : 2;
+                updateValue('own', it21.id, neu);
+                pruefe('Regel 91: updateValue schreibt in die eigene Einschätzung', zustandZu('own').values[it21.id], neu);
+                const aktivBtn = document.getElementById('row-own-' + it21.id).querySelector('.stufe-btn.aktiv');
+                pruefe('Regel 91: der markierte Knopf ist die gewählte Stufe', aktivBtn ? Number(aktivBtn.dataset.idx) : -1, neu);
+                pruefe('Regel 91: nach dem Klick ist nur ein Knopf markiert',
+                    document.getElementById('row-own-' + it21.id).querySelectorAll('.stufe-btn.aktiv').length, 1);
+                updateValue('own', it21.id, altW); // zurück
+
+                // --- Modul 5 behält die Häufigkeit (Slider), Gruppe D ist 0–3 ----------
+                pruefeWahr('Regel 91: Modul 5 (4.5.1) behält den Häufigkeits-Slider',
+                    !!zeile91('4.5.1').querySelector('input[type=range]') && !zeile91('4.5.1').querySelector('.stufen-wahl'));
+                pruefeWahr('Regel 91: Modul 5 Gruppe D (4.5.16) ist Vier-Spalten-Wahl',
+                    !!zeile91('4.5.16').querySelector('.stufen-wahl'));
+
+                // --- Goldmaster-Zusage gilt über beide Darstellungen -------------------
+                const gm91 = goldOberflaeche();
+                pruefe('Regel 91: 64 bedienbare Eigen-Bedienelemente', gm91.regler, 64);
+                pruefe('Regel 91: kein Eigen-Bedienelement gesperrt', gm91.gesperrt, 0);
+
+                // --- Kinderfall: der Slider kommt zurück ------------------------------
+                setz91('2024-01-15', '2026-01-15');
+                pruefeWahr('Regel 91: Kinderfall wird erkannt', istKinderfall());
+                pruefeWahr('Regel 91: im Kinderfall hat 4.1.1 wieder einen Slider',
+                    !!zeile91('4.1.1').querySelector('input[type=range]') && !zeile91('4.1.1').querySelector('.stufen-wahl'));
+            } finally {
+                setz91(merkG91, merkB91);
+            }
+        }
+
         // ---------- 72/73. Komfort-Abläufe nach dem Import (js/nachimport.js) ----------
         /* Feature 1 (Regel 72): Anhörungs-Kette im Ausweichweg. Feature 2 (Regel 73): Frage
            nach weiteren Unterlagen in allen Vorgängen. Beide rein additiv, nichts wird

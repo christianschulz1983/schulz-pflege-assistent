@@ -3,15 +3,18 @@
 Diese Datei wird bei jeder Sitzung automatisch geladen. Sie ersetzt das fehlende
 Gedächtnis zwischen Sitzungen. Bei Änderungen an der Arbeitsweise hier nachtragen.
 
-**Arbeitsstand: v67.15** (22.12.2026) – Kompaktere Kriterienzeilen (Regel 90). Die Karten
-Vorgutachten / Anhörungsgutachten / Eigene Einschätzung (`.vorg-box`, `.own-box` in `styles.css`)
-sind deutlich flacher (min-height 60→28 px, Zellpadding 10→4 px, Wertschrift 15→12 px); eine
-volle Anhörungszeile mit drei Karten misst jetzt ~119 px statt ~216 px (gemessen), also knapp
-die Hälfte – es passen wesentlich mehr Zeilen auf eine A4-Seite. Reine CSS-Änderung, gilt für
-ALLE Vorgänge (Widerspruch, Erstantrag, Höherstufung, Anhörung) und Kinderfälle; keine Logik-
-oder Rechenänderung. Selbsttest 2234/2234, Servertest 113/113 (Server unverändert); noch NICHT
-als Master freigegeben.
-**Vorher:** v67.14 (Bild-zuerst-Lesung als Modus auf Knopfdruck, Regel 89);
+**Arbeitsstand: v67.16** (22.12.2026) – Vier-Spalten-Wahl statt Slider in der eigenen
+Einschätzung, NUR für Erwachsene (Regel 91). Die 0–3-Kriterien der Module 1/2/3/4/6 (und
+4.5.16) werden jetzt wie im Gutachten angekreuzt: vier Knöpfe nebeneinander (0,1,2,3), die
+gewählte Stufe grün markiert – alle Positionen auf einen Blick erkennbar. **Modul 5** behält
+den Häufigkeits-Slider, **Kinderfälle** behalten vorerst den Slider (samt Sperre/Dämpfung,
+Regeln 56/57). Reine Darstellung, geschrieben wird weiter über `updateValue → setzeBewertung`
+(Regel 11); keine Logik-/Rechenänderung. `goldOberflaeche()` zählt jetzt „bedienbares
+Eigen-Bedienelement" (Slider ODER Vier-Spalten-Wahl) – Zusage 64 bedienbar / 0 gesperrt bleibt.
+Selbsttest 2249/2249, Servertest 113/113 (Server unverändert); noch NICHT als Master freigegeben.
+**Vorher:** v67.15 (kompaktere Kriterienzeilen, Regel 90: `.vorg-box`/`.own-box` flacher,
+Anhörungszeile ~119 statt ~216 px);
+v67.14 (Bild-zuerst-Lesung als Modus auf Knopfdruck, Regel 89);
 v67.13 (schlanker Rückfall beim Einlesen greift auch beim Timeout, Regel 39/63);
 v67.12 (Befund-/Vordaten-Block überlebt den Merge, Regel 88).
 
@@ -1800,6 +1803,42 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
      ist) bleibt wie sie war. `styles.css` ist cache-gebustet (`?v=<Version>`), deshalb Version
      mitziehen (Regel 81), sonst lädt der Browser die alte Höhe aus dem Cache.
 
+91. **Vier-Spalten-Wahl statt Slider – eigene Einschätzung, nur Erwachsene** (`renderRow`,
+   `updateValue` in `js/oberflaeche.js`; `.stufen-wahl`/`.stufe-btn`/`.stufe-label` in
+   `styles.css`). Vorgabe des Verfassers: Die 0–3-Kriterien sollen wie im Gutachten zum
+   **Ankreuzen** sein – alle Stufen (0,1,2,3) nebeneinander, die Positionen genau erkennbar,
+   die gewählte markiert – statt eines Sliders, bei dem man die gewählte Stufe schlecht abliest.
+   - **Weiche an `istKinderfall()`:** Erwachsene (keine Kinderlogik) bekommen die Vier-Spalten-
+     Wahl; **Kinderfälle behalten vorerst den Slider** (samt Alters-Sperre/Dämpfung, Regeln
+     56/57 – `disabled`, `.alters-gesperrt .slider-wrapper`). Die Weiche steht in `renderRow`
+     als EINE Bedingung; bei Erwachsenen rendert der `.own-box` vier `.stufe-btn` mit
+     `data-idx`, `aria-pressed`, `title`=voller Stufentext und `onclick="updateValue(…)"`, dazu
+     eine Klartext-Caption `.stufe-label` mit DERSELBEN `label-<pref>-<id>`-Kennung wie zuvor der
+     Slider-Text (so aktualisiert `updateValue` sie unverändert).
+   - **Modul 5 bleibt der Häufigkeits-Slider** (Zahl + Tägl./Wöch./Mon.). Nur die 0–3-Kriterien
+     wechseln – dazu zählt **4.5.16** (Gruppe D, 0–3), aber NICHT 4.5.1–4.5.15.
+   - **Regel 11 unberührt:** `updateValue` schreibt weiter über `setzeBewertung('…','berater')`;
+     die Darstellung ändert nichts an Rechnung, Zuständen oder Protokoll. `updateValue` zieht
+     zusätzlich den aktiven Knopf nach (`.stufe-btn.aktiv`, `aria-pressed`); bei Kinderfällen
+     (Slider, keine `.stufe-btn`) passiert dort nichts.
+   - **Gilt in allen vier Vorgängen** (Widerspruch/Erstantrag/Höherstufung/Anhörung), weil
+     `fillTable` für `own` UND die editierbaren Gutachten-Spalten (`orig`/`zweit`) dieselbe
+     `renderRow` nutzt – auch die Gutachten-Korrektur wird so angekreuzt.
+   - **Goldmaster-Zusage angepasst, nicht gelockert:** `goldOberflaeche()` (Regel 53) zählte
+     `input[type=range]`; jetzt zählt es je Zeile das EINE bedienbare Eigen-Bedienelement
+     (Slider ODER `.stufen-wahl`) und die gesperrten. Die Zusagen „64 bedienbar / 0 gesperrt
+     (Erwachsener)" bleiben damit wörtlich erhalten – die Messung erfasst nur die neue
+     Darstellung mit. Die Kinder-Sperrtests (Regel 56) laufen im Kinderfall-Modus (Slider) und
+     bleiben unverändert.
+   - Reine CSS-Höhe: `.stufe-btn` min-height 26 px (wie der kompakte Slider, Regel 90), die
+     Caption darunter ~13 px. `styles.css`/`index.html` cache-gebustet – Version mitziehen
+     (Regel 81). Nächster Schritt (offen, auf Wunsch): dieselbe Darstellung auch für Kinderfälle,
+     sobald die gesperrten/Differenz-Zeilen sauber als Vier-Spalten-Wahl abgebildet sind.
+   Selbsttest „91" (15): Erwachsener → `.stufen-wahl` mit allen Stufen nebeneinander, kein
+   Slider, genau eine markiert; `updateValue` schreibt in `stateEigene` und markiert den
+   richtigen Knopf (nur einen); Modul 5 behält den Slider, 4.5.16 wird Vier-Spalten-Wahl;
+   `goldOberflaeche` 64/0; Kinderfall → Slider kommt zurück.
+
 ## Fachliche Fallstricke (aus der Handreichung des Verfassers)
 - Hilfsmittel, die laut Regel zu „selbständig" führen, begründen **keine** Einschränkung
   (Rollator und Gehstock bei 4.1.4, Treppengeländer bei 4.1.5, Haltegriffe bei 4.1.3).
@@ -1864,8 +1903,8 @@ sie beim Versand bei. Gutachten des Medizinischen Dienstes und der Medicproof Gm
 beide eingelesen, als Text-PDF wie als Scan. Im Hoeherstufungsantrag laesst sich die
 Befunderhebung und die Versorgungstabellen schon beim Einlesen des Vorgutachtens
 fuellen (Regel 21).
-Der Selbsttest umfasst 2234 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
-+ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 16 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge + 12 Gruendlich-Bild-Lesen).
+Der Selbsttest umfasst 2249 Pruefungen (1596 Bestand + 87 Golden Master + 25 Schwellen
++ 42 Alter + 139 Alterstabelle + 22 Kriterienliste + 26 Differenzrechnung + 40 bis 18 Monate + 16 Startauswahl + 19 Uebernahme Modul 5 + 6 Modul-5-Anzeige + 16 KI-Antwort + 3 Vorgutachten-Karte + 5 Notizen-Begruendung + 3 Lokale-Diagnosen + 5 Kopffeld-Uebernahme + 8 Kriteriumszuordnung + 5 Kopffeld-Korrektur + 6 Modulsummen-Melder + 8 Bild-Nachfrage + 10 Konfliktaufloesung + 12 Komfort-Abläufe + 13 Zeiterfassung + 17 Ergaenzen-statt-Loeschen/Medikation + 8 Modulsumme-Kriteriumszeile + 10 Unplausible-Vorab-Fuellung + 7 Problemlagen-Tabelle + 8 Kognition-/Modul-6-Gitter + 3 Versionsnummer + 6 Gesamt-Gegenprobe + 12 Koppel-4.2.6-4.6.1 + 8 Konflikt-Zusammenfassung + 18 Fallablage + 13 Befundblock-/Vordaten-Merge + 12 Gruendlich-Bild-Lesen + 15 Vier-Spalten-Wahl).
 
 **Im Bau: Begutachtung von Kindern** (BRi Kapitel 5, Seiten 143–251). Stufenplan, in
 dieser Reihenfolge: 0 Messlatte (erledigt) · 1 Pflegegrad-Schwellen an eine Stelle
