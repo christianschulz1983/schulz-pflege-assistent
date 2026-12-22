@@ -107,6 +107,18 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
    neu starten** – er lädt die Datei nur beim Start.
 2. **Jede Änderung committen und pushen.** Repository ist öffentlich:
    https://github.com/christianschulz1983/schulz-pflege-assistent
+2a. **Nach jedem Push die lokale Version des Verfassers aktualisieren** – ohne Nachfrage, als
+   letzter Schritt jeder Änderung (Vorgabe des Verfassers, 22.12.2026). Eine Änderung gilt erst
+   als fertig, wenn sie auf seinem Rechner liegt.
+   - Ordner: `Desktop/Projekte/Pflegegradassistent für Berater` (NICHT „Mein-erstes-Repository").
+   - Erst `git status` und `git stash list` ansehen, dann `git fetch origin` und
+     `git merge --ff-only origin/main`. Danach prüfen: HEAD = origin/main und Version im `<title>`.
+   - Liegen dort ungesicherte Änderungen: mit `git stash push -u` sichern und dem Verfasser
+     nennen. Nie verwerfen, nie `reset --hard`, vorhandene Stashes nicht anfassen.
+   - Ist der Rechner nicht erreichbar: ausdrücklich sagen, dass das Update aussteht, und es
+     nachholen, sobald er wieder verbunden ist.
+   - In der Schlussmeldung nennen: Version, offenen Fall speichern, Strg + F5 – und den
+     Server-Neustart, wenn sich `pflege_server.py` geändert hat (Regel 1).
 3. **Keine Patientendaten, keine Zugangsdaten, keine Bankdaten im Code.** Das Repository ist
    öffentlich. Eigene Fallbeispiele bleiben im Feld „Stilvorlage" (nur im Browser gespeichert).
 4. **BRi-Zitate niemals erfinden oder sinngemäß in Anführungszeichen setzen.** Die technische
@@ -1821,9 +1833,9 @@ weil die Oberfläche über `onclick` auf globale Funktionen zugreift.
      die Darstellung ändert nichts an Rechnung, Zuständen oder Protokoll. `updateValue` zieht
      zusätzlich den aktiven Knopf nach (`.stufe-btn.aktiv`, `aria-pressed`); bei Kinderfällen
      (Slider, keine `.stufe-btn`) passiert dort nichts.
-   - **Gilt in allen vier Vorgängen** (Widerspruch/Erstantrag/Höherstufung/Anhörung), weil
-     `fillTable` für `own` UND die editierbaren Gutachten-Spalten (`orig`/`zweit`) dieselbe
-     `renderRow` nutzt – auch die Gutachten-Korrektur wird so angekreuzt.
+   - **Gilt in allen vier Vorgängen** (Widerspruch/Erstantrag/Höherstufung/Anhörung), aber nur
+     für die eigene Einschätzung. Das Feld „berichtigen" am Gutachten (`vorgEditFeld`) bleibt
+     eine Auswahlliste.
    - **Goldmaster-Zusage angepasst, nicht gelockert:** `goldOberflaeche()` (Regel 53) zählte
      `input[type=range]`; jetzt zählt es je Zeile das EINE bedienbare Eigen-Bedienelement
      (Slider ODER `.stufen-wahl`) und die gesperrten. Die Zusagen „64 bedienbar / 0 gesperrt
